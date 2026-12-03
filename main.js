@@ -27,9 +27,10 @@ function cleanPrefs(p) {
     o.aliases = [...new Set(p.aliases.filter((a) => typeof a === 'string')
       .map((a) => a.trim().replace(/^@/, '').toLowerCase().slice(0, 25)).filter(Boolean))].slice(0, 30);
   }
-  if (Number.isFinite(p.dockW)) o.dockW = Math.min(420, Math.max(170, Math.round(p.dockW)));
-  if (Number.isFinite(p.dockH)) o.dockH = Math.min(160, Math.max(46, Math.round(p.dockH)));
+  if (Number.isFinite(p.dockW)) o.dockW = Math.min(420, Math.max(110, Math.round(p.dockW)));
+  if (Number.isFinite(p.dockH)) o.dockH = Math.min(160, Math.max(34, Math.round(p.dockH)));
   if (typeof p.paints === 'boolean') o.paints = p.paints;
+  if (typeof p.dividers === 'boolean') o.dividers = p.dividers;
   if (['left', 'right', 'top', 'bottom'].includes(p.dockChannels)) o.dockChannels = p.dockChannels;
   if (['head', 'foot'].includes(p.dockMod)) o.dockMod = p.dockMod;
   return o;
@@ -53,6 +54,8 @@ function createWindow() {
   win.setMenuBarVisibility(false);
   win.loadFile('index.html');
   win.once('ready-to-show', () => win.show());
+  win.on('maximize', () => win.webContents.send('win:max-state', true));
+  win.on('unmaximize', () => win.webContents.send('win:max-state', false));
   win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
 }
@@ -68,18 +71,26 @@ ipcMain.handle('cfg:get', () => {
 
 ipcMain.handle('cfg:set', (_e, patch) => {
   const c = load();
-  for (const [k, v] of Object.entries(patch || {})) {
+  patch = patch || {};
+  const pid = (typeof patch.profileId === 'string' && /^\d{1,20}$/.test(patch.profileId)) ? patch.profileId : null;
+  c.profiles = c.profiles || {};
+  const target = pid ? (c.profiles[pid] = c.profiles[pid] || {}) : c;
+  for (const [k, v] of Object.entries(patch)) {
     if (k === 'token') {
       c.token = (v && safeStorage.isEncryptionAvailable()) ? safeStorage.encryptString(String(v)).toString('base64') : undefined;
     } else if (k === 'clientId' && typeof v === 'string') {
       c.clientId = v.trim();
     } else if (k === 'prefs') {
-      c.prefs = { ...(c.prefs || {}), ...cleanPrefs(v) };
+      target.prefs = { ...(target.prefs || {}), ...cleanPrefs(v) };
     } else if (k === 'channels' && Array.isArray(v)) {
-      c.channels = v.filter((x) => typeof x === 'string').slice(0, 50);
+      target.channels = v.filter((x) => typeof x === 'string').slice(0, 50);
     }
   }
   save(c);
+});
+ipcMain.handle('cfg:profile', (_e, id) => {
+  const c = load();
+  return (typeof id === 'string' && c.profiles && c.profiles[id]) || null;
 });
 
 ipcMain.handle('auth:login', (_e, clientId) => new Promise((resolve) => {
@@ -111,6 +122,7 @@ ipcMain.handle('auth:login', (_e, clientId) => new Promise((resolve) => {
 }));
 
 ipcMain.handle('open:external', (_e, url) => openExternal(String(url)));
+ipcMain.handle('win:is-max', (e) => { const w = BrowserWindow.fromWebContents(e.sender); return w ? w.isMaximized() : false; });
 ipcMain.on('win:min', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());
 ipcMain.on('win:max', (e) => {
   const w = BrowserWindow.fromWebContents(e.sender);

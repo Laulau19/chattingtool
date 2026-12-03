@@ -7,13 +7,14 @@ const el = (tag, cls, text) => {
   return e;
 };
 const PAL = ['#FF4D4D', '#FF8A3D', '#E6B800', '#4CD964', '#32ADE6', '#5E5CE6', '#BF5AF2', '#FF5C93', '#2EC4B6', '#A3D977'];
+const DEF_PREFS = { theme: 'system', fontSize: 14, dockChannels: 'left', dockMod: 'head', dockW: 230, dockH: 50, paints: true, dividers: false };
 const S = {
   cfg: {}, token: null, user: null, clientId: '',
   channels: new Map(), active: null,
   ws: null, joined: false, retry: 0,
   globalEmotes: new Map(), badges: new Map(), badgesLoaded: false,
   sent: [], sentIdx: 0,
-  prefs: { theme: 'system', fontSize: 14, aliases: [], dockChannels: 'left', dockMod: 'head', dockW: 230, dockH: 50, paints: true },
+  prefs: { ...DEF_PREFS, aliases: [] },
   mentionRe: null
 };
 const cur = () => S.channels.get(S.active);
@@ -88,7 +89,8 @@ async function validate() {
 function updateAccount() {
   buildMention();
   $('#accName').textContent = S.user ? S.user.login : 'Nicht angemeldet';
-  $('#accBtn').textContent = S.user ? 'Abmelden' : 'Anmelden';
+  $('#accBtn').textContent = 'Anmelden';
+  $('#accBtn').hidden = !!S.user;
 }
 async function doLogin() {
   const id = $('#clientId').value.trim();
@@ -104,9 +106,23 @@ async function doLogin() {
   if (!S.user) { err.textContent = 'Das Token wurde nicht akzeptiert. Prüfe die Client-ID.'; err.hidden = false; return; }
   $('#overlay').hidden = true;
   updateAccount();
+  const prof = await applyProfile();
+  for (const n of (prof && prof.channels) || []) addChannel(n, false, false);
+  saveChannels();
   connect();
   for (const ch of S.channels.values()) { if (ch.id) { loadBadges(ch); refreshInfo(ch); } }
 }
+async function applyProfile() {
+  if (!S.user) return null;
+  let prof = null;
+  try { prof = await api.getProfile(S.user.id); } catch { /* ignore */ }
+  if (prof && prof.prefs && Object.keys(prof.prefs).length) {
+    S.prefs = { ...DEF_PREFS, aliases: [], ...prof.prefs };
+    applyPrefs();
+  } else savePrefs();
+  return prof;
+}
+function openLogin() { closeSettings(); $('#clientId').value = S.cfg.clientId || ''; $('#overlay').hidden = false; }
 function logout() {
   S.token = null; S.user = null;
   api.setConfig({ token: null });
@@ -411,7 +427,7 @@ function handleLine(line) {
 }
 
 /* ---------- Channels & sidebar ---------- */
-const saveChannels = () => api.setConfig({ channels: [...S.channels.keys()] });
+const saveChannels = () => api.setConfig({ channels: [...S.channels.keys()], profileId: S.user ? S.user.id : null });
 let listQueued = false;
 function scheduleList() { if (!listQueued) { listQueued = true; requestAnimationFrame(() => { listQueued = false; renderList(); }); } }
 function renderList() {
@@ -427,6 +443,29 @@ function renderList() {
     li.addEventListener('click', () => selectChannel(ch.name));
     ul.append(li);
   }
+  const sel = ul.querySelector('li.sel');
+  if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  requestAnimationFrame(updateChev);
+}
+const horiz = () => S.prefs.dockChannels === 'top' || S.prefs.dockChannels === 'bottom';
+function updateChev() {
+  const ul = $('#chlist'), h = horiz();
+  const pos = h ? ul.scrollLeft : ul.scrollTop, size = h ? ul.clientWidth : ul.clientHeight, total = h ? ul.scrollWidth : ul.scrollHeight;
+  const over = total > size + 1;
+  $('#chwrap .prev').hidden = !(over && pos > 1);
+  $('#chwrap .next').hidden = !(over && pos + size < total - 1);
+}
+function bindChev() {
+  const ul = $('#chlist');
+  const step = (dir) => ul.scrollBy({ [horiz() ? 'left' : 'top']: dir * (horiz() ? ul.clientWidth : ul.clientHeight) * 0.6, behavior: 'smooth' });
+  $('#chwrap .prev').onclick = () => step(-1);
+  $('#chwrap .next').onclick = () => step(1);
+  ul.addEventListener('scroll', updateChev, { passive: true });
+  ul.addEventListener('wheel', (e) => {
+    if (horiz() && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { ul.scrollLeft += e.deltaY; e.preventDefault(); }
+  }, { passive: false });
+  new ResizeObserver(updateChev).observe(ul);
+  window.addEventListener('resize', updateChev);
 }
 function addChannel(name, persist = true, select = true) {
   name = name.trim().replace(/^#/, '').toLowerCase();
@@ -583,15 +622,17 @@ async function send() {
 
 /* ---------- Wire up UI ---------- */
 function bindUI() {
-  $('#wClose').onclick = () => api.close();
   $('#wMin').onclick = () => api.minimize();
   $('#wMax').onclick = () => api.maximize();
+  api.onMaxState((v) => $('#winctl').classList.toggle('max', v));
+  api.isMaximized().then((v) => $('#winctl').classList.toggle('max', v));
   $('#addform').addEventListener('submit', (e) => {
     e.preventDefault();
     if (addChannel($('#addch').value)) $('#addch').value = '';
     else $('#addch').select();
   });
-  $('#accBtn').onclick = () => { if (S.user) logout(); else { $('#clientId').value = S.cfg.clientId || ''; $('#overlay').hidden = false; } };
+  $('#accBtn').onclick = openLogin;
+  $('#wClose').onclick = () => api.close();
   $('#loginLater').onclick = () => { $('#overlay').hidden = true; };
   $('#loginGo').onclick = doLogin;
   $('#clientId').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
@@ -639,7 +680,7 @@ function buildMention() {
     ? new RegExp('(?<![\\p{L}\\p{N}_])@?(?:' + names.map(esc).join('|') + ')(?![\\p{L}\\p{N}_])', 'iu')
     : null;
 }
-const savePrefs = () => api.setConfig({ prefs: S.prefs });
+const savePrefs = () => api.setConfig({ prefs: S.prefs, profileId: S.user ? S.user.id : null });
 function recolor() {
   document.querySelectorAll('.name').forEach((b) => { clearPaint(b); applyPaint(b); });
 }
@@ -647,12 +688,14 @@ function applySizes() {
   const r = document.documentElement.style;
   r.setProperty('--dockW', S.prefs.dockW + 'px');
   r.setProperty('--dockH', S.prefs.dockH + 'px');
+  const vert = S.prefs.dockChannels === 'left' || S.prefs.dockChannels === 'right';
+  const app = $('#app');
+  if (vert && S.prefs.dockW < 160) app.dataset.narrow = ''; else delete app.dataset.narrow;
+  requestAnimationFrame(updateChev);
 }
 function applyDocks() {
   const d = S.prefs.dockChannels;
   $('#app').dataset.dock = d;
-  const lights = $('.lights');
-  if (d === 'left' || d === 'top') $('.side-top').append(lights); else $('#chhead').prepend(lights);
   const mb = $('#modbar');
   if (S.prefs.dockMod === 'foot') { $('#composer').prepend(mb); mb.classList.add('foot'); }
   else { $('#chhead').append(mb); mb.classList.remove('foot'); }
@@ -661,6 +704,7 @@ function applyPrefs() {
   const p = S.prefs, root = document.documentElement;
   if (p.theme === 'system') delete root.dataset.theme; else root.dataset.theme = p.theme;
   root.style.setProperty('--fs', p.fontSize + 'px');
+  if (p.dividers) root.dataset.dividers = '1'; else delete root.dataset.dividers;
   buildMention();
   applySizes();
   applyDocks();
@@ -674,6 +718,12 @@ function renderSettings() {
   document.querySelectorAll('#segTheme button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.theme));
   $('#fsRange').value = S.prefs.fontSize;
   $('#paintsChk').checked = S.prefs.paints;
+  $('#divChk').checked = S.prefs.dividers;
+  $('#acctText').textContent = S.user
+    ? 'Angemeldet als ' + S.user.login + '. Einstellungen und Kanäle werden für dieses Konto gespeichert.'
+    : 'Nicht angemeldet. Einstellungen gelten für diesen Computer.';
+  $('#setLogout').hidden = !S.user;
+  $('#setLogin').hidden = !!S.user;
   $('#fsOut').textContent = S.prefs.fontSize + ' px';
   const chips = $('#aliasChips');
   chips.replaceChildren();
@@ -704,6 +754,9 @@ function bindSettings() {
     if (a && !S.prefs.aliases.includes(a) && S.prefs.aliases.length < 30) { S.prefs.aliases.push(a); changePrefs(); }
     e.target.value = '';
   });
+  $('#divChk').addEventListener('change', (e) => { S.prefs.dividers = e.target.checked; changePrefs(); });
+  $('#setLogout').onclick = () => { logout(); renderSettings(); };
+  $('#setLogin').onclick = openLogin;
   $('#paintsChk').addEventListener('change', (e) => { S.prefs.paints = e.target.checked; changePrefs(); });
   $('#dockReset').onclick = () => { Object.assign(S.prefs, { dockChannels: 'left', dockMod: 'head', dockW: 230, dockH: 50 }); changePrefs(); };
   const rz = $('#sideResizer');
@@ -716,8 +769,8 @@ function bindSettings() {
     const move = (ev) => {
       const W = innerWidth, H = innerHeight;
       const v = d === 'left' ? ev.clientX : d === 'right' ? W - ev.clientX : d === 'top' ? ev.clientY : H - ev.clientY;
-      if (d === 'left' || d === 'right') S.prefs.dockW = Math.round(Math.min(420, Math.max(170, v)));
-      else S.prefs.dockH = Math.round(Math.min(160, Math.max(46, v)));
+      if (d === 'left' || d === 'right') S.prefs.dockW = Math.round(Math.min(420, Math.max(110, v)));
+      else S.prefs.dockH = Math.round(Math.min(160, Math.max(34, v)));
       applySizes();
     };
     const up = () => {
@@ -983,12 +1036,19 @@ function bindUpdates() {
   S.token = S.cfg.token || null;
   S.prefs = { ...S.prefs, ...(S.cfg.prefs || {}) };
   bindUI();
+  bindChev();
   bindSettings();
   bindUpdates();
   applyPrefs();
   if (S.token) await validate();
+  let chans = S.cfg.channels || [];
+  if (S.user) {
+    const prof = await applyProfile();
+    if (prof && prof.channels && prof.channels.length) chans = prof.channels;
+  }
   updateAccount();
-  for (const n of S.cfg.channels || []) addChannel(n, false, false);
+  for (const n of chans) addChannel(n, false, false);
+  if (S.user) saveChannels();
   const first = [...S.channels.keys()][0];
   selectChannel(first || null);
   loadGlobalEmotes();

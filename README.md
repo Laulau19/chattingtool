@@ -34,7 +34,9 @@ Windows zeigt beim ersten Start evtl. "Der Computer wurde geschützt" (nicht sig
 - Befehle: /timeout name [Sek|10m] [Grund], /ban, /unban, /delete <id>, /clear,
   /slow [Sek], /slowoff, /subs, /subsoff, /emoteonly, /emoteonlyoff,
   /followers [Dauer], /followersoff, /me
-- Zahnrad unten links: Look, Schriftgröße, Aliase, Layout, Updates.
+- Zahnrad unten links: Look, Trennlinien, Schriftgröße, Aliase, 7TV-Paints, Layout, Version/Updates, Abmelden.
+- Einstellungen und Kanäle werden pro Twitch-Konto auf diesem Computer gespeichert.
+- Viele Kanäle: dezente Pfeile zum Durchschalten statt Scrollleiste.
 - Kanalliste und Mod-Leiste am Griff ⋮⋮ verschiebbar.
 
 ## Entwickeln

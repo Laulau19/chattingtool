@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('api', {
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   onUpdate: (cb) => ipcRenderer.on('update:state', (_e, st) => cb(st)),
+  getProfile: (id) => ipcRenderer.invoke('cfg:profile', id),
+  isMaximized: () => ipcRenderer.invoke('win:is-max'),
+  onMaxState: (cb) => ipcRenderer.on('win:max-state', (_e, v) => cb(v)),
   minimize: () => ipcRenderer.send('win:min'),
   maximize: () => ipcRenderer.send('win:max'),
   close: () => ipcRenderer.send('win:close')

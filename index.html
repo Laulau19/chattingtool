@@ -11,14 +11,14 @@
   <aside id="sidebar">
     <div id="sideResizer" title="Ziehen zum Ändern der Größe (Doppelklick: zurücksetzen)"></div>
     <div class="side-top">
-      <div class="lights">
-        <button class="light close" id="wClose" aria-label="Schließen"><i>×</i></button>
-        <button class="light min" id="wMin" aria-label="Minimieren"><i>−</i></button>
-        <button class="light max" id="wMax" aria-label="Maximieren"><i>+</i></button>
-      </div>
+      <span class="app-title">Twitch Chat</span>
     </div>
     <div class="side-label" id="dockHandle" title="Ziehen, um die Kanalliste zu verschieben">⋮⋮ Kanäle</div>
-    <ul id="chlist"></ul>
+    <div id="chwrap">
+      <button type="button" class="chev prev" aria-label="Zurück" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <ul id="chlist"></ul>
+      <button type="button" class="chev next" aria-label="Weiter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
     <form id="addform" autocomplete="off">
       <input id="addch" placeholder="Kanal hinzufügen" maxlength="25" spellcheck="false">
     </form>
@@ -56,6 +56,11 @@
   </main>
 </div>
 
+<div id="winctl">
+  <button id="wMin" type="button" aria-label="Minimieren" title="Minimieren"><svg viewBox="0 0 10 10"><path d="M0 5.5h10" fill="none" stroke="currentColor"/></svg></button>
+  <button id="wMax" type="button" aria-label="Maximieren" title="Maximieren"><svg class="i-max" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg><svg class="i-res" viewBox="0 0 10 10"><path d="M2.5 2.5v-2h7v7h-2M.5 2.5h7v7h-7z" fill="none" stroke="currentColor"/></svg></button>
+  <button id="wClose" class="close" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.5.5l-9 9" fill="none" stroke="currentColor"/></svg></button>
+</div>
 <div id="overlay" class="overlay" hidden>
   <div class="card">
     <h2>Mit Twitch anmelden</h2>
@@ -83,6 +88,7 @@
         <button type="button" data-v="light">Hell</button>
         <button type="button" data-v="dark">Dunkel</button>
       </div>
+      <label class="check sp"><input type="checkbox" id="divChk"> Nachrichten durch eine dünne Linie trennen</label>
     </section>
     <section>
       <label for="fsRange">Schriftgröße im Chat <output id="fsOut"></output></label>
@@ -107,6 +113,9 @@
       <p id="updText"></p>
       <button type="button" id="updCheck" class="plain">Nach Updates suchen</button>
       <button type="button" id="updInstall" class="plain accent" hidden>Jetzt neu starten und aktualisieren</button>
+      <p id="acctText"></p>
+      <button type="button" id="setLogin" class="plain">Anmelden</button>
+      <button type="button" id="setLogout" class="plain">Abmelden</button>
     </section>
     <div class="row"><button id="setDone" type="button" class="primary">Fertig</button></div>
   </div>

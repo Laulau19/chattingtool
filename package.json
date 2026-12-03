@@ -1,7 +1,7 @@
 {
   "name": "twitch-chat",
   "productName": "Twitch Chat",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Twitch-Chat-Client im macOS-Stil mit 7TV und Mod-Tools",
   "main": "main.js",
   "scripts": {

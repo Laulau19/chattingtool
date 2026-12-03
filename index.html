@@ -9,6 +9,7 @@
 <body>
 <div id="app">
   <aside id="sidebar">
+    <div id="sideResizer" title="Ziehen zum Ändern der Größe (Doppelklick: zurücksetzen)"></div>
     <div class="side-top">
       <div class="lights">
         <button class="light close" id="wClose" aria-label="Schließen"><i>×</i></button>
@@ -33,6 +34,7 @@
   <main id="main">
     <header id="chhead">
       <div id="chname"></div>
+      <div id="chinfo"></div>
       <div id="modbar" hidden>
         <span class="grip" id="modGrip" title="Ziehen, um die Mod-Leiste zu verschieben">⋮⋮</span>
         <button id="bSlow" type="button" title="Langsamer Modus (30 s)">Langsam</button>
@@ -48,6 +50,7 @@
     </div>
     <div id="composer">
       <div id="suggest" hidden></div>
+      <div id="replybar" hidden><span id="replyText"></span><button type="button" id="replyCancel" title="Antwort abbrechen">×</button></div>
       <input id="input" placeholder="Nachricht senden" maxlength="500" autocomplete="off" spellcheck="false" disabled>
     </div>
   </main>
@@ -91,8 +94,12 @@
       <div id="aliasBox"><span id="aliasChips"></span><input id="aliasIn" placeholder="Alias eingeben und Enter drücken" maxlength="25" spellcheck="false"></div>
     </section>
     <section>
+      <label>7TV</label>
+      <label class="check"><input type="checkbox" id="paintsChk"> Namensfarben (Paints) anzeigen</label>
+    </section>
+    <section>
       <label>Layout</label>
-      <p>Die Kanalliste und die Mod-Leiste lassen sich am Griff ⋮⋮ an einen anderen Platz ziehen.</p>
+      <p>Kanalliste und Mod-Leiste lassen sich am Griff ⋮⋮ verschieben. Die Größe der Kanalliste änderst du am Rand.</p>
       <button type="button" id="dockReset" class="plain">Layout zurücksetzen</button>
     </section>
     <section>
@@ -105,6 +112,7 @@
   </div>
 </div>
 <div id="dockPreview" hidden></div>
+<div id="usercard" hidden></div>
 <div id="menu" hidden></div>
 <script src="renderer.js"></script>
 </body>

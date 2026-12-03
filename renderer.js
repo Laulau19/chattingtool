@@ -13,7 +13,7 @@ const S = {
   ws: null, joined: false, retry: 0,
   globalEmotes: new Map(), badges: new Map(), badgesLoaded: false,
   sent: [], sentIdx: 0,
-  prefs: { theme: 'system', fontSize: 14, aliases: [], dockChannels: 'left', dockMod: 'head' },
+  prefs: { theme: 'system', fontSize: 14, aliases: [], dockChannels: 'left', dockMod: 'head', dockW: 230, dockH: 50, paints: true },
   mentionRe: null
 };
 const cur = () => S.channels.get(S.active);
@@ -105,7 +105,7 @@ async function doLogin() {
   $('#overlay').hidden = true;
   updateAccount();
   connect();
-  for (const ch of S.channels.values()) { ch.emotes.clear(); if (ch.id) loadBadges(ch); }
+  for (const ch of S.channels.values()) { if (ch.id) { loadBadges(ch); refreshInfo(ch); } }
 }
 function logout() {
   S.token = null; S.user = null;
@@ -192,16 +192,44 @@ function pushRow(ch, row, count) {
   } else if (count) { ch.unread++; scheduleList(); }
 }
 function addSystem(ch, text, kind) {
-  pushRow(ch, el('div', 'sys' + (kind === 'err' ? ' err' : ''), text), false);
+  pushRow(ch, el('div', 'sys' + (kind ? ' ' + kind : ''), text), false);
+}
+function jumpTo(ch, id) {
+  const t = ch.box.querySelector('.msg[data-id="' + CSS.escape(id) + '"]');
+  if (!t) return addSystem(ch, 'Die ursprüngliche Nachricht ist nicht mehr im Verlauf.');
+  t.scrollIntoView({ block: 'center' });
+  t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+}
+function startReply(ch, m, text) {
+  ch.replyTo = { id: m.id, login: m.login, name: m.name, text };
+  renderReplyBar();
+  $('#input').focus();
+}
+function renderReplyBar() {
+  const ch = cur(), rb = $('#replybar');
+  if (!ch || !ch.replyTo) { rb.hidden = true; return; }
+  $('#replyText').textContent = `Antwort an @${ch.replyTo.name}: ${ch.replyTo.text}`;
+  rb.hidden = false;
 }
 function addMessage(ch, m) {
   let text = m.text, action = false;
   if (text.startsWith('\x01ACTION ')) { action = true; text = text.slice(8).replace(/\x01$/, ''); }
-  const row = el('div', 'msg' + (action ? ' action' : ''));
+  if (m.reply && m.reply.login) {
+    const names = [m.reply.login, m.reply.name || m.reply.login].map(esc).join('|');
+    text = text.replace(new RegExp('^@(?:' + names + ')\\s+', 'i'), '');
+  }
+  const row = el('div', 'msg' + (action ? ' action' : '') + (m.first ? ' first' : ''));
   if (m.id) row.dataset.id = m.id;
   row.dataset.login = m.login;
   if (m.uid) row.dataset.uid = m.uid;
+  if (m.reply && m.reply.id) {
+    const rl = el('div', 'replyline', '↩ Antwort an @' + (m.reply.name || m.reply.login) + ': ' + (m.reply.body || ''));
+    rl.title = 'Zur Nachricht springen';
+    rl.addEventListener('click', () => jumpTo(ch, m.reply.id));
+    row.append(rl);
+  }
   row.append(el('span', 'time', fmtTime(m.ts)));
+  if (m.first) row.append(el('span', 'firstTag', 'Erste Nachricht'));
   const bw = el('span', 'badges');
   for (const b of (m.badges || '').split(',').filter(Boolean)) {
     const u = ch.badges.get(b) || S.badges.get(b);
@@ -210,24 +238,28 @@ function addMessage(ch, m) {
   row.append(bw);
   const color = fixColor(m.color, m.login);
   const name = el('button', 'name', m.name);
-  name.type = 'button'; name.style.color = color; name.dataset.raw = m.color || ''; name.dataset.login = m.login;
+  name.type = 'button';
+  name.dataset.raw = m.color || ''; name.dataset.login = m.login; name.dataset.uid = m.uid || '';
+  clearPaint(name); applyPaint(name); queuePaint(m.uid);
   name.addEventListener('click', (e) => openUserMenu(e, ch, m));
+  name.addEventListener('contextmenu', (e) => openUserCard(e, ch, m));
   row.append(name);
-  if (!action) row.append(document.createTextNode(': '));
-  else row.append(document.createTextNode(' '));
+  row.append(document.createTextNode(action ? ' ' : ': '));
   const body = el('span', 'body');
   if (action) body.style.color = color;
   body.append(buildContent(ch, text, m.emotes));
   row.append(body);
   let mention = false;
   if (!m.self && S.mentionRe && S.mentionRe.test(text)) { row.classList.add('mention'); mention = true; }
+  const acts = el('span', 'actions');
+  const addBtn = (t, f, cls) => { const b = el('button', cls, t); b.type = 'button'; b.addEventListener('click', f); acts.append(b); };
+  if (m.id && S.user) addBtn('↩ Antworten', () => startReply(ch, m, text));
   if (m.id && m.uid && (!S.user || m.login !== S.user.login)) {
-    const act = el('span', 'mod-actions');
-    [['Löschen', () => mod.del(ch, m.id)], ['10 Min', () => mod.timeout(ch, m.uid, 600)], ['Bann', () => mod.ban(ch, m.uid)]].forEach(([t, f]) => {
-      const b = el('button', null, t); b.type = 'button'; b.addEventListener('click', f); act.append(b);
-    });
-    row.append(act);
+    addBtn('Löschen', () => mod.del(ch, m.id), 'mod-btn');
+    addBtn('10 Min', () => mod.timeout(ch, m.uid, 600), 'mod-btn');
+    addBtn('Bann', () => mod.ban(ch, m.uid), 'mod-btn danger');
   }
+  if (acts.childElementCount) row.append(acts);
   ch.chatters.add(m.login);
   if (mention && S.active !== ch.name) ch.mention = true;
   pushRow(ch, row, true);
@@ -308,6 +340,18 @@ function connect() {
     setTimeout(() => { if (S.ws === ws) connect(); }, Math.min(30000, 1000 * 2 ** S.retry++));
   };
 }
+function msgFromIrc(m, loginOverride) {
+  const t = m.tags, login = loginOverride || m.prefix.split('!')[0];
+  return {
+    id: t.id, uid: t['user-id'], login, name: t['display-name'] || login,
+    color: t.color, text: m.trailing || '', emotes: t.emotes, badges: t.badges,
+    ts: Number(t['tmi-sent-ts']) || Date.now(), first: t['first-msg'] === '1',
+    reply: t['reply-parent-msg-id'] ? {
+      id: t['reply-parent-msg-id'], login: t['reply-parent-user-login'],
+      name: t['reply-parent-display-name'], body: t['reply-parent-msg-body']
+    } : null
+  };
+}
 function handleLine(line) {
   const m = parse(line);
   const ch = m.params[0] && m.params[0][0] === '#' ? S.channels.get(m.params[0].slice(1)) : null;
@@ -320,7 +364,7 @@ function handleLine(line) {
       break;
     case 'ROOMSTATE':
       if (!ch) break;
-      if (m.tags['room-id'] && !ch.id) { ch.id = m.tags['room-id']; loadChannelEmotes(ch); loadBadges(ch); }
+      if (m.tags['room-id'] && !ch.id) { ch.id = m.tags['room-id']; loadChannelEmotes(ch); loadBadges(ch); refreshInfo(ch); }
       for (const k of ['slow', 'subs-only', 'emote-only', 'followers-only']) if (k in m.tags) ch.room[k] = m.tags[k];
       if (S.active === ch.name) updateToolbar();
       break;
@@ -333,27 +377,13 @@ function handleLine(line) {
       ch.box.classList.toggle('is-mod', ch.me.mod);
       if (S.active === ch.name) updateToolbar();
       break;
-    case 'PRIVMSG': {
-      if (!ch) break;
-      const login = m.prefix.split('!')[0];
-      addMessage(ch, {
-        id: m.tags.id, uid: m.tags['user-id'], login, name: m.tags['display-name'] || login,
-        color: m.tags.color, text: m.trailing || '', emotes: m.tags.emotes, badges: m.tags.badges,
-        ts: Number(m.tags['tmi-sent-ts']) || Date.now()
-      });
+    case 'PRIVMSG':
+      if (ch) addMessage(ch, msgFromIrc(m));
       break;
-    }
     case 'USERNOTICE':
       if (!ch) break;
-      if (m.tags['system-msg']) addSystem(ch, m.tags['system-msg']);
-      if (m.trailing) {
-        const login = m.tags.login || 'unbekannt';
-        addMessage(ch, {
-          id: m.tags.id, uid: m.tags['user-id'], login, name: m.tags['display-name'] || login,
-          color: m.tags.color, text: m.trailing, emotes: m.tags.emotes, badges: m.tags.badges,
-          ts: Number(m.tags['tmi-sent-ts']) || Date.now()
-        });
-      }
+      if (m.tags['system-msg']) addSystem(ch, m.tags['system-msg'], m.tags['msg-id'] === 'raid' ? 'raid' : '');
+      if (m.trailing) addMessage(ch, msgFromIrc(m, m.tags.login || 'unbekannt'));
       break;
     case 'CLEARCHAT':
       if (!ch) break;
@@ -438,6 +468,9 @@ function selectChannel(name) {
   hideSuggest();
   renderList();
   updateToolbar();
+  renderReplyBar();
+  renderInfo();
+  if (ch && Date.now() - (ch.infoAt || 0) > 30000) refreshInfo(ch);
   if (ch) { if (ch.stick) ch.box.scrollTop = ch.box.scrollHeight; $('#input').focus(); }
 }
 function updateToolbar() {
@@ -451,7 +484,7 @@ function updateToolbar() {
 }
 
 /* ---------- User menu ---------- */
-function closeMenu() { $('#menu').hidden = true; }
+function closeMenu() { $('#menu').hidden = true; $('#usercard').hidden = true; }
 function openUserMenu(e, ch, m) {
   e.stopPropagation();
   const menu = $('#menu');
@@ -492,23 +525,30 @@ function renderSuggest() {
   });
   box.hidden = false;
 }
-function updateSuggest() {
+function openSuggest() {
   const inp = $('#input'), ch = cur();
+  if (!ch) return false;
   const pos = inp.selectionStart;
   const m = /(\S+)$/.exec(inp.value.slice(0, pos));
-  if (!ch || !m || m[1].length < 2) return hideSuggest();
+  if (!m) return false;
   const w = m[1], p = w.toLowerCase().replace(/^@/, '');
+  if (!p) return false;
   let list;
   if (w[0] === '@') {
-    list = [...ch.chatters].filter((n) => n.startsWith(p)).slice(0, 8).map((n) => ({ text: '@' + n }));
+    list = [...ch.chatters].filter((n) => n.startsWith(p)).slice(0, 12).map((n) => ({ text: '@' + n }));
   } else {
     const all = [...ch.emotes.values(), ...S.globalEmotes.values()];
     const starts = all.filter((e) => e.name.toLowerCase().startsWith(p));
     const inc = all.filter((e) => !e.name.toLowerCase().startsWith(p) && e.name.toLowerCase().includes(p));
-    list = [...starts, ...inc].slice(0, 8).map((e) => ({ text: e.name, url: e.url }));
+    list = [...starts, ...inc].slice(0, 12).map((e) => ({ text: e.name, url: e.url }));
   }
-  if (!list.length) return hideSuggest();
+  if (!list.length) return false;
   sg = { items: list, i: 0, start: pos - w.length, end: pos };
+  renderSuggest();
+  return true;
+}
+function moveSuggest(d) {
+  sg.i = (sg.i + d + sg.items.length) % sg.items.length;
   renderSuggest();
 }
 function acceptSuggest() {
@@ -529,9 +569,16 @@ async function send() {
   if (text[0] === '/' && !/^\/me\s/i.test(text)) return runCommand(ch, text);
   if (!S.user) return addSystem(ch, 'Zum Schreiben bitte anmelden.', 'err');
   if (!S.ws || S.ws.readyState !== 1) return addSystem(ch, 'Keine Verbindung zum Chat.', 'err');
-  const body = /^\/me\s/i.test(text) ? '\x01ACTION ' + text.slice(4) + '\x01' : text;
-  S.ws.send(`PRIVMSG #${ch.name} :${body}`);
-  addMessage(ch, { login: S.user.login, name: S.user.login, color: ch.me.color, badges: ch.me.badges, text: body, ts: Date.now(), self: true });
+  const rt = ch.replyTo;
+  let body = /^\/me\s/i.test(text) ? '\x01ACTION ' + text.slice(4) + '\x01' : text;
+  if (rt && !new RegExp('^@' + esc(rt.login) + '(?![\\w])', 'i').test(body)) body = '@' + rt.login + ' ' + body;
+  S.ws.send((rt ? `@reply-parent-msg-id=${rt.id} ` : '') + `PRIVMSG #${ch.name} :${body}`);
+  addMessage(ch, {
+    login: S.user.login, name: S.user.login, color: ch.me.color, badges: ch.me.badges, text: body, ts: Date.now(), self: true,
+    reply: rt ? { id: rt.id, login: rt.login, name: rt.name, body: rt.text } : null
+  });
+  ch.replyTo = null;
+  renderReplyBar();
 }
 
 /* ---------- Wire up UI ---------- */
@@ -551,6 +598,8 @@ function bindUI() {
   $('#devLink').addEventListener('click', (e) => { e.preventDefault(); api.openExternal('https://dev.twitch.tv/console/apps'); });
   $('#jump').onclick = () => { const ch = cur(); if (ch) { ch.box.scrollTop = ch.box.scrollHeight; ch.stick = true; } $('#jump').hidden = true; };
   document.addEventListener('click', closeMenu);
+  $('#usercard').addEventListener('click', (e) => e.stopPropagation());
+  $('#usercard').addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenu(); hideSuggest(); } });
 
   const toggle = (btn, fn) => $(btn).addEventListener('click', () => { const ch = cur(); if (ch) fn(ch, ch.room); });
@@ -561,17 +610,24 @@ function bindUI() {
   toggle('#bClear', (ch) => { if (confirm('Den Chat von ' + ch.name + ' für alle leeren?')) mod.del(ch); });
 
   const inp = $('#input');
-  inp.addEventListener('input', updateSuggest);
+  inp.addEventListener('input', hideSuggest);
+  $('#replyCancel').onclick = () => { const ch = cur(); if (ch) { ch.replyTo = null; renderReplyBar(); inp.focus(); } };
   inp.addEventListener('keydown', (e) => {
     const open = sg.items.length > 0 && !$('#suggest').hidden;
-    if (open && e.key === 'Tab') { e.preventDefault(); acceptSuggest(); }
-    else if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-      e.preventDefault();
-      sg.i = (sg.i + (e.key === 'ArrowDown' ? 1 : -1) + sg.items.length) % sg.items.length;
-      renderSuggest();
-    } else if (e.key === 'Enter') { e.preventDefault(); send(); }
-    else if (!open && e.key === 'ArrowUp' && S.sent.length) { e.preventDefault(); S.sentIdx = Math.max(0, S.sentIdx - 1); inp.value = S.sent[S.sentIdx] || ''; }
-    else if (!open && e.key === 'ArrowDown' && S.sent.length) { e.preventDefault(); S.sentIdx = Math.min(S.sent.length, S.sentIdx + 1); inp.value = S.sent[S.sentIdx] || ''; }
+    if (e.key === 'Tab') {
+      if (open) { e.preventDefault(); moveSuggest(e.shiftKey ? -1 : 1); }
+      else if (!e.shiftKey && openSuggest()) e.preventDefault();
+      return;
+    }
+    if (open) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveSuggest(e.key === 'ArrowDown' ? 1 : -1); return; }
+      if (e.key === 'Enter') { e.preventDefault(); acceptSuggest(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); hideSuggest(); return; }
+    }
+    if (e.key === 'Escape') { const ch = cur(); if (ch && ch.replyTo) { ch.replyTo = null; renderReplyBar(); } return; }
+    if (e.key === 'Enter') { e.preventDefault(); send(); }
+    else if (e.key === 'ArrowUp' && S.sent.length) { e.preventDefault(); S.sentIdx = Math.max(0, S.sentIdx - 1); inp.value = S.sent[S.sentIdx] || ''; }
+    else if (e.key === 'ArrowDown' && S.sent.length) { e.preventDefault(); S.sentIdx = Math.min(S.sent.length, S.sentIdx + 1); inp.value = S.sent[S.sentIdx] || ''; }
   });
 }
 
@@ -585,7 +641,12 @@ function buildMention() {
 }
 const savePrefs = () => api.setConfig({ prefs: S.prefs });
 function recolor() {
-  document.querySelectorAll('.name').forEach((b) => { b.style.color = fixColor(b.dataset.raw, b.dataset.login); });
+  document.querySelectorAll('.name').forEach((b) => { clearPaint(b); applyPaint(b); });
+}
+function applySizes() {
+  const r = document.documentElement.style;
+  r.setProperty('--dockW', S.prefs.dockW + 'px');
+  r.setProperty('--dockH', S.prefs.dockH + 'px');
 }
 function applyDocks() {
   const d = S.prefs.dockChannels;
@@ -601,6 +662,7 @@ function applyPrefs() {
   if (p.theme === 'system') delete root.dataset.theme; else root.dataset.theme = p.theme;
   root.style.setProperty('--fs', p.fontSize + 'px');
   buildMention();
+  applySizes();
   applyDocks();
   recolor();
   const ch = cur();
@@ -611,6 +673,7 @@ darkMq.addEventListener('change', () => { if (S.prefs.theme === 'system') recolo
 function renderSettings() {
   document.querySelectorAll('#segTheme button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.theme));
   $('#fsRange').value = S.prefs.fontSize;
+  $('#paintsChk').checked = S.prefs.paints;
   $('#fsOut').textContent = S.prefs.fontSize + ' px';
   const chips = $('#aliasChips');
   chips.replaceChildren();
@@ -641,7 +704,30 @@ function bindSettings() {
     if (a && !S.prefs.aliases.includes(a) && S.prefs.aliases.length < 30) { S.prefs.aliases.push(a); changePrefs(); }
     e.target.value = '';
   });
-  $('#dockReset').onclick = () => { S.prefs.dockChannels = 'left'; S.prefs.dockMod = 'head'; changePrefs(); };
+  $('#paintsChk').addEventListener('change', (e) => { S.prefs.paints = e.target.checked; changePrefs(); });
+  $('#dockReset').onclick = () => { Object.assign(S.prefs, { dockChannels: 'left', dockMod: 'head', dockW: 230, dockH: 50 }); changePrefs(); };
+  const rz = $('#sideResizer');
+  rz.addEventListener('dblclick', () => { S.prefs.dockW = 230; S.prefs.dockH = 50; applySizes(); savePrefs(); });
+  rz.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const d = S.prefs.dockChannels;
+    document.body.classList.add('dragging');
+    const move = (ev) => {
+      const W = innerWidth, H = innerHeight;
+      const v = d === 'left' ? ev.clientX : d === 'right' ? W - ev.clientX : d === 'top' ? ev.clientY : H - ev.clientY;
+      if (d === 'left' || d === 'right') S.prefs.dockW = Math.round(Math.min(420, Math.max(170, v)));
+      else S.prefs.dockH = Math.round(Math.min(160, Math.max(46, v)));
+      applySizes();
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      document.body.classList.remove('dragging');
+      savePrefs();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up, { once: true });
+  });
 
   $('#dockHandle').addEventListener('pointerdown', (e) => startDockDrag('channels', e));
   $('#modGrip').addEventListener('pointerdown', (e) => startDockDrag('mod', e));
@@ -659,10 +745,10 @@ function startDockDrag(kind, e) {
     if (kind === 'channels') {
       const d = { left: x, right: W - x, top: y, bottom: H - y };
       target = Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a));
-      if (target === 'left') place(0, 0, 230, H);
-      else if (target === 'right') place(W - 230, 0, 230, H);
-      else if (target === 'top') place(0, 0, W, 50);
-      else place(0, H - 50, W, 50);
+      if (target === 'left') place(0, 0, S.prefs.dockW, H);
+      else if (target === 'right') place(W - S.prefs.dockW, 0, S.prefs.dockW, H);
+      else if (target === 'top') place(0, 0, W, S.prefs.dockH);
+      else place(0, H - S.prefs.dockH, W, S.prefs.dockH);
     } else {
       target = y < H / 2 ? 'head' : 'foot';
       if (target === 'head') place(0, 0, W, 46); else place(0, H - 80, W, 44);
@@ -683,6 +769,188 @@ function startDockDrag(kind, e) {
   window.addEventListener('pointermove', move);
   window.addEventListener('keydown', key);
   window.addEventListener('pointerup', end, { once: true });
+}
+
+/* ---------- Kanal-Titel / Live-Status ---------- */
+async function refreshInfo(ch) {
+  if (!S.user || !ch.id) return;
+  try {
+    const [c, st] = await Promise.all([
+      helix('GET', '/channels', { broadcaster_id: ch.id }),
+      helix('GET', '/streams', { user_id: ch.id })
+    ]);
+    const ci = c.data[0] || {}, live = st.data[0];
+    ch.info = { title: ci.title || '', game: ci.game_name || '', live: !!live, viewers: live ? live.viewer_count : 0 };
+    ch.infoAt = Date.now();
+    if (S.active === ch.name) renderInfo();
+  } catch { /* ignore */ }
+}
+function renderInfo() {
+  const ch = cur(), box = $('#chinfo');
+  box.replaceChildren();
+  box.title = '';
+  if (!ch) return;
+  if (!ch.info) { if (!S.user) box.textContent = 'Titel nach der Anmeldung sichtbar'; return; }
+  const i = ch.info;
+  if (i.live) { box.append(el('span', 'livedot'), document.createTextNode(i.viewers.toLocaleString('de-DE') + ' · ')); }
+  else box.append(document.createTextNode('Offline · '));
+  const txt = [i.game, i.title].filter(Boolean).join(' — ');
+  box.append(document.createTextNode(txt));
+  box.title = txt;
+}
+setInterval(() => { const ch = cur(); if (ch) refreshInfo(ch); }, 60000);
+
+/* ---------- 7TV Paints ---------- */
+const P = { map: new Map(), defs: new Map(), tried: new Set(), queue: [], active: 0, bulk: false };
+const rgba = (c) => { c = Number(c) >>> 0; return `rgba(${(c >>> 24) & 255},${(c >>> 16) & 255},${(c >>> 8) & 255},${((c & 255) / 255).toFixed(3)})`; };
+function paintCss(p) {
+  const stops = (p.stops || []).map((s) => `${rgba(s.color)} ${Math.round((Number(s.at) || 0) * 100)}%`).join(',');
+  const rep = p.repeat ? 'repeating-' : '';
+  let image = '';
+  if (p.function === 'URL' && typeof p.image_url === 'string' && p.image_url.startsWith('https://cdn.7tv.app/')) image = `url("${encodeURI(p.image_url)}")`;
+  else if (stops && p.function === 'RADIAL_GRADIENT') image = `${rep}radial-gradient(${p.shape === 'ellipse' ? 'ellipse' : 'circle'},${stops})`;
+  else if (stops) image = `${rep}linear-gradient(${Number(p.angle) || 0}deg,${stops})`;
+  const color = p.color ? rgba(p.color) : '';
+  const filter = (p.shadows || []).map((s) => `drop-shadow(${Number(s.x_offset) || 0}px ${Number(s.y_offset) || 0}px ${Number(s.radius) || 0}px ${rgba(s.color)})`).join(' ');
+  return { image, color, filter };
+}
+function clearPaint(b) {
+  const st = b.style;
+  st.backgroundImage = ''; st.backgroundSize = ''; st.backgroundClip = ''; st.webkitBackgroundClip = ''; st.webkitTextFillColor = ''; st.filter = '';
+  delete b.dataset.paint;
+  st.color = fixColor(b.dataset.raw, b.dataset.login || 'x');
+}
+function applyPaint(b) {
+  if (!S.prefs.paints) return;
+  const p = P.map.get(b.dataset.uid);
+  if (!p) return;
+  const c = paintCss(p);
+  if (!c.image && !c.color) return;
+  if (c.image) {
+    b.style.backgroundImage = c.image; b.style.backgroundSize = 'cover';
+    b.style.backgroundClip = 'text'; b.style.webkitBackgroundClip = 'text';
+    b.style.webkitTextFillColor = 'transparent'; b.style.color = 'transparent';
+  } else b.style.color = c.color;
+  if (c.filter) b.style.filter = c.filter;
+  b.dataset.paint = '1';
+}
+const refreshPaintsFor = (uid) => document.querySelectorAll('.name[data-uid="' + uid + '"]').forEach((b) => { clearPaint(b); applyPaint(b); });
+async function loadPaintsBulk() {
+  try {
+    const r = await fetch('https://7tv.io/v2/cosmetics?user_identifier=twitch_id');
+    if (!r.ok) return;
+    const j = await r.json();
+    for (const p of j.paints || []) for (const u of p.users || []) P.map.set(String(u), p);
+    P.bulk = P.map.size > 0;
+    if (P.bulk) recolor();
+  } catch { /* v2 nicht erreichbar -> Einzelabfrage */ }
+}
+async function fetchPaintDef(id) {
+  if (P.defs.has(id)) return P.defs.get(id);
+  const r = await fetch('https://7tv.io/v3/gql', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      query: 'query($l:[ObjectID!]){cosmetics(list:$l){paints{id name function color angle repeat image_url shape stops{at color} shadows{x_offset y_offset radius color}}}}',
+      variables: { l: [id] }
+    })
+  });
+  const j = await r.json();
+  const p = j && j.data && j.data.cosmetics && j.data.cosmetics.paints && j.data.cosmetics.paints[0];
+  if (p) P.defs.set(id, p);
+  return p;
+}
+async function fetchUserPaint(uid) {
+  try {
+    const r = await fetch('https://7tv.io/v3/users/twitch/' + uid);
+    if (!r.ok) return;
+    const j = await r.json();
+    const pid = j.user && j.user.style && j.user.style.paint_id;
+    if (!pid) return;
+    const p = await fetchPaintDef(pid);
+    if (p) { P.map.set(uid, p); refreshPaintsFor(uid); }
+  } catch { /* ignore */ }
+}
+function queuePaint(uid) {
+  if (!S.prefs.paints || P.bulk || !uid || !/^\d+$/.test(uid) || P.tried.has(uid)) return;
+  P.tried.add(uid);
+  P.queue.push(uid);
+  pumpPaints();
+}
+function pumpPaints() {
+  while (P.active < 3 && P.queue.length) {
+    P.active++;
+    fetchUserPaint(P.queue.shift()).finally(() => { P.active--; pumpPaints(); });
+  }
+}
+
+/* ---------- Usercard (Rechtsklick auf Namen) ---------- */
+const uCache = new Map();
+async function userProfile(uid) {
+  if (uCache.has(uid)) return uCache.get(uid);
+  const j = await helix('GET', '/users', { id: uid });
+  const u = j.data[0] || null;
+  uCache.set(uid, u);
+  return u;
+}
+async function openUserCard(e, ch, m) {
+  e.preventDefault(); e.stopPropagation();
+  $('#menu').hidden = true;
+  const card = $('#usercard');
+  card.replaceChildren();
+  const head = el('div', 'uc-head');
+  const av = el('img', 'uc-av'); av.alt = '';
+  const names = el('div', 'uc-names');
+  const nm = el('span', 'uc-name name', m.name);
+  nm.dataset.raw = m.color || ''; nm.dataset.login = m.login; nm.dataset.uid = m.uid || '';
+  clearPaint(nm); applyPaint(nm);
+  const sub = el('div', 'uc-sub', m.login.toLowerCase() === m.name.toLowerCase() ? '' : '@' + m.login);
+  names.append(nm, sub);
+  head.append(av, names);
+  card.append(head);
+  const desc = el('div', 'uc-desc'); card.append(desc);
+
+  const add = (parent, label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', () => { card.hidden = true; fn(); }); parent.append(b); };
+  const sec = (title) => { const s = el('div', 'uc-sec'); s.append(el('h4', null, title)); card.append(s); return s; };
+
+  const links = sec('Aktionen'), lb = el('div', 'uc-btns'); links.append(lb);
+  add(lb, '@ erwähnen', () => { const i = $('#input'); i.value += (i.value && !i.value.endsWith(' ') ? ' ' : '') + '@' + m.login + ' '; i.focus(); });
+  add(lb, 'Auf Twitch öffnen', () => api.openExternal('https://www.twitch.tv/' + encodeURIComponent(m.login)));
+  if (ch.me.mod && m.uid && (!S.user || m.login !== S.user.login)) {
+    const ms = sec('Moderation'), mb = el('div', 'uc-btns'); ms.append(mb);
+    [['1 Min', 60], ['10 Min', 600], ['1 Std', 3600], ['1 Tag', 86400]].forEach(([t, secs]) => add(mb, 'Timeout ' + t, () => mod.timeout(ch, m.uid, secs)));
+    add(mb, 'Bannen', () => mod.ban(ch, m.uid), 'danger');
+    add(mb, 'Entbannen', () => mod.unban(ch, m.uid));
+  }
+  const rows = [...ch.box.querySelectorAll('.msg')].filter((r) => r.dataset.login === m.login).slice(-10);
+  const hs = sec('Letzte Nachrichten (' + rows.length + ')'), hist = el('div', 'uc-hist'); hs.append(hist);
+  if (!rows.length) hist.append(el('div', null, 'Keine Nachrichten im Verlauf.'));
+  for (const r of rows) {
+    const d = el('div', r.classList.contains('deleted') || r.classList.contains('purged') ? 'gone' : '');
+    d.append(el('span', 't', r.querySelector('.time').textContent), document.createTextNode(r.querySelector('.body').textContent));
+    hist.append(d);
+  }
+  card.hidden = false;
+  const place = () => {
+    const w = card.offsetWidth, h = card.offsetHeight;
+    card.style.left = Math.max(8, Math.min(e.clientX, innerWidth - w - 8)) + 'px';
+    card.style.top = Math.max(8, Math.min(e.clientY, innerHeight - h - 8)) + 'px';
+  };
+  place();
+  if (S.user && m.uid) {
+    try {
+      const u = await userProfile(m.uid);
+      if (u && !card.hidden && nm.dataset.uid === m.uid) {
+        if (u.profile_image_url && u.profile_image_url.startsWith('https://static-cdn.jtvnw.net/')) av.src = u.profile_image_url;
+        const bits = [];
+        if (u.created_at) bits.push('Konto seit ' + new Date(u.created_at).toLocaleDateString('de-DE'));
+        if (u.broadcaster_type === 'partner') bits.push('Partner');
+        else if (u.broadcaster_type === 'affiliate') bits.push('Affiliate');
+        sub.textContent = [sub.textContent, bits.join(' · ')].filter(Boolean).join(' · ');
+        desc.textContent = u.description || '';
+        place();
+      }
+    } catch { /* ignore */ }
+  }
 }
 
 /* ---------- Updates ---------- */
@@ -724,6 +992,7 @@ function bindUpdates() {
   const first = [...S.channels.keys()][0];
   selectChannel(first || null);
   loadGlobalEmotes();
+  loadPaintsBulk();
   connect();
   if (!S.user && !S.cfg.channels.length) $('#overlay').hidden = false;
 })();

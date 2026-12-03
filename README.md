@@ -26,7 +26,11 @@ Windows zeigt beim ersten Start evtl. "Der Computer wurde geschützt" (nicht sig
 
 ## Bedienung
 - Kanalname links eintippen + Enter. Tab = Emote-/@Namen vervollständigen.
-- Name anklicken = Menü (Timeout, Bann, Entbannen, Löschen).
+- Name anklicken = Menü (Timeout, Bann, Entbannen, Löschen). Rechtsklick auf Namen = Usercard
+  (Profil, letzte Nachrichten, Mod-Aktionen).
+- Tab = Emote-/@Namen-Liste öffnen, Tab/Pfeile = wählen, Enter = übernehmen.
+- "Antworten" beim Hover über eine Nachricht (Twitch-Reply), Esc bricht ab.
+- Rot = Erwähnung, lila = erste Nachricht, grün = Raid.
 - Befehle: /timeout name [Sek|10m] [Grund], /ban, /unban, /delete <id>, /clear,
   /slow [Sek], /slowoff, /subs, /subsoff, /emoteonly, /emoteonlyoff,
   /followers [Dauer], /followersoff, /me

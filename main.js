@@ -27,6 +27,9 @@ function cleanPrefs(p) {
     o.aliases = [...new Set(p.aliases.filter((a) => typeof a === 'string')
       .map((a) => a.trim().replace(/^@/, '').toLowerCase().slice(0, 25)).filter(Boolean))].slice(0, 30);
   }
+  if (Number.isFinite(p.dockW)) o.dockW = Math.min(420, Math.max(170, Math.round(p.dockW)));
+  if (Number.isFinite(p.dockH)) o.dockH = Math.min(160, Math.max(46, Math.round(p.dockH)));
+  if (typeof p.paints === 'boolean') o.paints = p.paints;
   if (['left', 'right', 'top', 'bottom'].includes(p.dockChannels)) o.dockChannels = p.dockChannels;
   if (['head', 'foot'].includes(p.dockMod)) o.dockMod = p.dockMod;
   return o;

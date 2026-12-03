@@ -1,0 +1,38 @@
+# Twitch Chat (macOS-Stil)
+
+## Installation und Updates (GitHub)
+Erstes Mal:
+1. Alle Dateien dieses Ordners in dein GitHub-Repository hochladen
+   (Add file -> Upload files; auch der Ordner .github muss mit).
+2. Repository -> Releases -> "Create a new release":
+   Tag "v1.1.0" eingeben (muss zur "version" in package.json passen), Release veröffentlichen.
+3. Unter Actions läuft jetzt der Bau (ca. 5 Min.). Danach hängt im Release
+   "Twitch Chat Setup 1.1.0.exe". Diese Datei einmal installieren.
+
+Spätere Updates:
+- Geänderte Dateien in das Repository hochladen (Dateien ersetzen),
+  neue Version erstellen (z. B. Tag "v1.2.0", version in package.json = 1.2.0).
+- Die installierte App findet das Update selbst, lädt es und installiert es
+  beim nächsten Beenden (oder per Klick in den Einstellungen).
+
+Hinweis: Das Repository sollte öffentlich sein, sonst kann die App keine Updates laden.
+Windows zeigt beim ersten Start evtl. "Der Computer wurde geschützt" (nicht signiert):
+"Weitere Informationen" -> "Trotzdem ausführen".
+
+## Einrichtung für Login + Mod-Tools
+1. https://dev.twitch.tv/console/apps -> Anwendung registrieren
+2. OAuth-Redirect-URL: http://localhost | Kategorie: Chat Bot
+3. Client-ID in der App beim Anmelden einfügen.
+
+## Bedienung
+- Kanalname links eintippen + Enter. Tab = Emote-/@Namen vervollständigen.
+- Name anklicken = Menü (Timeout, Bann, Entbannen, Löschen).
+- Befehle: /timeout name [Sek|10m] [Grund], /ban, /unban, /delete <id>, /clear,
+  /slow [Sek], /slowoff, /subs, /subsoff, /emoteonly, /emoteonlyoff,
+  /followers [Dauer], /followersoff, /me
+- Zahnrad unten links: Look, Schriftgröße, Aliase, Layout, Updates.
+- Kanalliste und Mod-Leiste am Griff ⋮⋮ verschiebbar.
+
+## Entwickeln
+    npm install
+    npm start

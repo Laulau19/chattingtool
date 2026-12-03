@@ -1,0 +1,148 @@
+'use strict';
+const { app, BrowserWindow, ipcMain, shell, safeStorage, nativeTheme } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const { autoUpdater } = require('electron-updater');
+
+const REDIRECT = 'http://localhost';
+const SCOPES = [
+  'chat:read', 'chat:edit',
+  'moderator:manage:banned_users',
+  'moderator:manage:chat_messages',
+  'moderator:manage:chat_settings'
+].join(' ');
+
+let win;
+const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
+const load = () => { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); } catch { return {}; } };
+const save = (c) => fs.writeFileSync(cfgFile(), JSON.stringify(c));
+
+function cleanPrefs(p) {
+  const o = {};
+  if (!p || typeof p !== 'object') return o;
+  if (['system', 'light', 'dark'].includes(p.theme)) o.theme = p.theme;
+  if (Number.isFinite(p.fontSize)) o.fontSize = Math.min(22, Math.max(11, Math.round(p.fontSize)));
+  if (Array.isArray(p.aliases)) {
+    o.aliases = [...new Set(p.aliases.filter((a) => typeof a === 'string')
+      .map((a) => a.trim().replace(/^@/, '').toLowerCase().slice(0, 25)).filter(Boolean))].slice(0, 30);
+  }
+  if (['left', 'right', 'top', 'bottom'].includes(p.dockChannels)) o.dockChannels = p.dockChannels;
+  if (['head', 'foot'].includes(p.dockMod)) o.dockMod = p.dockMod;
+  return o;
+}
+
+function openExternal(url) {
+  if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1100, height: 720, minWidth: 760, minHeight: 480,
+    frame: false, show: false,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e20' : '#ffffff',
+    title: 'Twitch Chat',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true, nodeIntegration: false, sandbox: true
+    }
+  });
+  win.setMenuBarVisibility(false);
+  win.loadFile('index.html');
+  win.once('ready-to-show', () => win.show());
+  win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+}
+
+ipcMain.handle('cfg:get', () => {
+  const c = load();
+  let token = null;
+  if (c.token && safeStorage.isEncryptionAvailable()) {
+    try { token = safeStorage.decryptString(Buffer.from(c.token, 'base64')); } catch { /* ignore */ }
+  }
+  return { clientId: c.clientId || '', channels: c.channels || [], token, prefs: c.prefs || {} };
+});
+
+ipcMain.handle('cfg:set', (_e, patch) => {
+  const c = load();
+  for (const [k, v] of Object.entries(patch || {})) {
+    if (k === 'token') {
+      c.token = (v && safeStorage.isEncryptionAvailable()) ? safeStorage.encryptString(String(v)).toString('base64') : undefined;
+    } else if (k === 'clientId' && typeof v === 'string') {
+      c.clientId = v.trim();
+    } else if (k === 'prefs') {
+      c.prefs = { ...(c.prefs || {}), ...cleanPrefs(v) };
+    } else if (k === 'channels' && Array.isArray(v)) {
+      c.channels = v.filter((x) => typeof x === 'string').slice(0, 50);
+    }
+  }
+  save(c);
+});
+
+ipcMain.handle('auth:login', (_e, clientId) => new Promise((resolve) => {
+  if (!/^[a-z0-9]{20,40}$/i.test(clientId || '')) return resolve({ error: 'Die Client-ID sieht ungültig aus.' });
+  const state = crypto.randomBytes(12).toString('hex');
+  const url = 'https://id.twitch.tv/oauth2/authorize?' + new URLSearchParams({
+    client_id: clientId, redirect_uri: REDIRECT, response_type: 'token',
+    scope: SCOPES, state, force_verify: 'true'
+  });
+  const w = new BrowserWindow({
+    width: 520, height: 760, parent: win, modal: true, autoHideMenuBar: true,
+    title: 'Bei Twitch anmelden',
+    webPreferences: { sandbox: true, contextIsolation: true }
+  });
+  let done = false;
+  const finish = (r) => { if (done) return; done = true; resolve(r); if (!w.isDestroyed()) w.close(); };
+  const check = (e, navUrl) => {
+    if (!navUrl.startsWith(REDIRECT)) return;
+    e.preventDefault();
+    const p = new URLSearchParams(new URL(navUrl).hash.slice(1));
+    if (p.get('state') !== state) return finish({ error: 'Anmeldung konnte nicht bestätigt werden.' });
+    if (p.get('access_token')) finish({ token: p.get('access_token') });
+    else finish({ error: p.get('error_description') || 'Anmeldung abgebrochen.' });
+  };
+  w.webContents.on('will-redirect', check);
+  w.webContents.on('will-navigate', check);
+  w.on('closed', () => finish({ error: 'Anmeldung abgebrochen.' }));
+  w.loadURL(url);
+}));
+
+ipcMain.handle('open:external', (_e, url) => openExternal(String(url)));
+ipcMain.on('win:min', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());
+ipcMain.on('win:max', (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (w) w.isMaximized() ? w.unmaximize() : w.maximize();
+});
+ipcMain.on('win:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close());
+
+
+/* ---------- Auto-Update (GitHub Releases) ---------- */
+let upd = { state: 'idle', version: app.getVersion() };
+const sendUpd = (patch) => {
+  upd = { ...upd, ...patch };
+  if (win && !win.isDestroyed()) win.webContents.send('update:state', upd);
+};
+const checkUpdate = () => autoUpdater.checkForUpdates().catch(() => {});
+function setupUpdater() {
+  if (!app.isPackaged) { upd.state = 'unsupported'; return; }
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('checking-for-update', () => sendUpd({ state: 'checking', error: '' }));
+  autoUpdater.on('update-available', (i) => sendUpd({ state: 'downloading', next: i.version, percent: 0 }));
+  autoUpdater.on('update-not-available', () => sendUpd({ state: 'current' }));
+  autoUpdater.on('download-progress', (pr) => sendUpd({ state: 'downloading', percent: Math.round(pr.percent) }));
+  autoUpdater.on('update-downloaded', (i) => sendUpd({ state: 'ready', next: i.version }));
+  autoUpdater.on('error', (e) => {
+    const msg = String((e && e.message) || e);
+    if (/app-update\.yml/i.test(msg)) sendUpd({ state: 'unsupported' });
+    else sendUpd({ state: 'error', error: msg.split('\n')[0].slice(0, 200) });
+  });
+  setTimeout(checkUpdate, 4000);
+  setInterval(checkUpdate, 4 * 60 * 60 * 1000);
+}
+ipcMain.handle('update:get', () => upd);
+ipcMain.handle('update:check', () => { if (app.isPackaged) checkUpdate(); });
+ipcMain.handle('update:install', () => { if (upd.state === 'ready') autoUpdater.quitAndInstall(false, true); });
+
+app.whenReady().then(() => { createWindow(); setupUpdater(); });
+app.on('window-all-closed', () => app.quit());

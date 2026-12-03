@@ -1,0 +1,49 @@
+{
+  "name": "twitch-chat",
+  "productName": "Twitch Chat",
+  "version": "1.1.0",
+  "description": "Twitch-Chat-Client im macOS-Stil mit 7TV und Mod-Tools",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-packager . \"Twitch Chat\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/(dist|build\\.bat|README\\.md)\"",
+    "dist": "electron-builder --win nsis --publish never",
+    "release": "electron-builder --win nsis --publish always"
+  },
+  "build": {
+    "appId": "local.twitchchat",
+    "productName": "Twitch Chat",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "renderer.js",
+      "style.css"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "@electron/packager": "^18.3.6"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  }
+}

@@ -9,6 +9,13 @@ const { autoUpdater } = require('electron-updater');
 app.setPath('userData', path.join(app.getPath('appData'), 'Twitch Chat'));
 
 const REDIRECT = 'http://localhost';
+
+// Eingebaute Client-ID (config.json). Eine Client-ID ist öffentlich, kein Geheimnis.
+let BUILTIN_CLIENT_ID = '';
+try {
+  const cj = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
+  if (/^[a-z0-9]{20,40}$/i.test(cj.clientId || '')) BUILTIN_CLIENT_ID = cj.clientId;
+} catch { /* keine eingebaute ID */ }
 const SCOPES = [
   'chat:read', 'chat:edit',
   'moderator:manage:banned_users',
@@ -76,6 +83,7 @@ function cleanPrefs(p) {
   }
   if (typeof p.mentionSound === 'boolean') o.mentionSound = p.mentionSound;
   if (Number.isFinite(p.soundVolume)) o.soundVolume = Math.min(100, Math.max(0, Math.round(p.soundVolume)));
+  if (typeof p.timestamps === 'boolean') o.timestamps = p.timestamps;
   if (typeof p.paints === 'boolean') o.paints = p.paints;
   if (typeof p.dividers === 'boolean') o.dividers = p.dividers;
   if (['left', 'right', 'top', 'bottom'].includes(p.dockChannels)) o.dockChannels = p.dockChannels;
@@ -113,7 +121,7 @@ ipcMain.handle('cfg:get', () => {
   if (c.token && safeStorage.isEncryptionAvailable()) {
     try { token = safeStorage.decryptString(Buffer.from(c.token, 'base64')); } catch { /* ignore */ }
   }
-  return { clientId: c.clientId || '', channels: c.channels || [], token, prefs: c.prefs || {} };
+  return { clientId: c.clientId || '', defaultClientId: BUILTIN_CLIENT_ID, channels: c.channels || [], token, prefs: c.prefs || {} };
 });
 
 ipcMain.handle('cfg:set', (_e, patch) => {
@@ -141,6 +149,7 @@ ipcMain.handle('cfg:profile', (_e, id) => {
 });
 
 ipcMain.handle('auth:login', (_e, clientId) => new Promise((resolve) => {
+  clientId = (typeof clientId === 'string' && clientId.trim()) || BUILTIN_CLIENT_ID;
   if (!/^[a-z0-9]{20,40}$/i.test(clientId || '')) return resolve({ error: 'Die Client-ID sieht ungültig aus.' });
   const state = crypto.randomBytes(12).toString('hex');
   const url = 'https://id.twitch.tv/oauth2/authorize?' + new URLSearchParams({

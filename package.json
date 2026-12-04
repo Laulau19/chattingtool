@@ -1,7 +1,7 @@
 {
   "name": "lauchat",
   "productName": "LauChat",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "LauChat - Twitch-Chat-Client mit 7TV und Mod-Tools",
   "main": "main.js",
   "scripts": {
@@ -18,7 +18,8 @@
       "preload.js",
       "index.html",
       "renderer.js",
-      "style.css"
+      "style.css",
+      "config.json"
     ],
     "win": {
       "target": [

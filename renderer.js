@@ -7,7 +7,7 @@ const el = (tag, cls, text) => {
   return e;
 };
 const PAL = ['#FF4D4D', '#FF8A3D', '#E6B800', '#4CD964', '#32ADE6', '#5E5CE6', '#BF5AF2', '#FF5C93', '#2EC4B6', '#A3D977'];
-const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, mentionSound: false, soundVolume: 60 };
+const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60 };
 const defButtons = () => [60, 600, 3600, 86400].map((secs) => ({ type: 'timeout', secs, reason: '', label: '' }))
   .concat([{ type: 'ban', reason: '', label: '' }, { type: 'unban', reason: '', label: '' }]);
 const defDocks = () => ({
@@ -127,18 +127,32 @@ function updateAccount() {
   $('#accBtn').textContent = 'Anmelden';
   $('#accBtn').hidden = !!S.user;
 }
-async function doLogin() {
-  const id = $('#clientId').value.trim();
+function showLoginOverlay(simple, errText) {
+  S.loginSimple = simple;
+  $('#ownId').hidden = simple;
+  $('#loginIntro').hidden = !simple;
+  if (!simple) $('#clientId').value = S.cfg.clientId || '';
   const err = $('#loginErr');
-  err.hidden = true;
+  err.hidden = !errText;
+  err.textContent = errText || '';
+  $('#overlay').hidden = false;
+}
+function loginFail(msg) {
+  if (/abgebrochen/i.test(msg) && $('#overlay').hidden) return;
+  showLoginOverlay(!!S.loginSimple, msg);
+}
+async function doLogin() {
+  const simple = !!S.loginSimple;
+  const id = simple ? '' : $('#clientId').value.trim();
+  $('#loginErr').hidden = true;
   $('#loginGo').disabled = true;
   const r = await api.login(id);
   $('#loginGo').disabled = false;
-  if (r.error) { err.textContent = r.error; err.hidden = false; return; }
-  await api.setConfig({ clientId: id, token: r.token });
+  if (r.error) { loginFail(r.error); return; }
+  await api.setConfig(simple ? { token: r.token } : { clientId: id, token: r.token });
   S.token = r.token;
   await validate();
-  if (!S.user) { err.textContent = 'Das Token wurde nicht akzeptiert. Prüfe die Client-ID.'; err.hidden = false; return; }
+  if (!S.user) { loginFail('Das Token wurde nicht akzeptiert.' + (simple ? '' : ' Prüfe die Client-ID.')); return; }
   $('#overlay').hidden = true;
   updateAccount();
   const prof = await applyProfile();
@@ -157,7 +171,11 @@ async function applyProfile() {
   } else savePrefs();
   return prof;
 }
-function openLogin() { closeSettings(); $('#clientId').value = S.cfg.clientId || ''; $('#overlay').hidden = false; }
+function openLogin() {
+  closeSettings();
+  if (S.cfg.defaultClientId) { S.loginSimple = true; doLogin(); }
+  else showLoginOverlay(false);
+}
 function logout() {
   S.token = null; S.user = null;
   api.setConfig({ token: null });
@@ -792,6 +810,7 @@ function applyPrefs() {
   if (p.theme === 'system') delete root.dataset.theme; else root.dataset.theme = p.theme;
   root.style.setProperty('--fs', p.fontSize + 'px');
   if (p.dividers) root.dataset.dividers = '1'; else delete root.dataset.dividers;
+  if (p.timestamps) delete root.dataset.timestamps; else root.dataset.timestamps = '0';
   buildMention();
   buildKeywords();
   applyDocks();
@@ -806,6 +825,7 @@ function renderSettings() {
   $('#fsRange').value = S.prefs.fontSize;
   $('#paintsChk').checked = S.prefs.paints;
   $('#divChk').checked = S.prefs.dividers;
+  $('#tsChk').checked = S.prefs.timestamps;
   $('#acctText').textContent = S.user
     ? 'Angemeldet als ' + S.user.login + '. Einstellungen und Kanäle werden für dieses Konto gespeichert.'
     : 'Nicht angemeldet. Einstellungen gelten für diesen Computer.';
@@ -843,6 +863,7 @@ function bindSettings() {
     e.target.value = '';
   });
   $('#divChk').addEventListener('change', (e) => { S.prefs.dividers = e.target.checked; changePrefs(); });
+  $('#tsChk').addEventListener('change', (e) => { S.prefs.timestamps = e.target.checked; changePrefs(); });
   $('#setLogout').onclick = () => { logout(); renderSettings(); };
   $('#setLogin').onclick = openLogin;
   $('#paintsChk').addEventListener('change', (e) => { S.prefs.paints = e.target.checked; changePrefs(); });
@@ -1143,7 +1164,9 @@ async function openUserCard(e, ch, m) {
   if (!rows.length) hist.append(el('div', null, 'Keine Nachrichten im Verlauf.'));
   for (const r of rows) {
     const d = el('div', r.classList.contains('deleted') || r.classList.contains('purged') ? 'gone' : '');
-    d.append(el('span', 't', r.querySelector('.time').textContent), document.createTextNode(r.querySelector('.body').textContent));
+    const body = r.querySelector('.body').cloneNode(true);
+    body.querySelectorAll('a').forEach((a) => a.replaceWith(document.createTextNode(a.textContent)));
+    d.append(el('span', 't', r.querySelector('.time').textContent), body);
     hist.append(d);
   }
   card.hidden = false;
@@ -1423,5 +1446,5 @@ function bindUpdates() {
   loadGlobalEmotes();
   loadPaintsBulk();
   connect();
-  if (!S.user && !S.cfg.channels.length) $('#overlay').hidden = false;
+  if (!S.user && !S.cfg.channels.length) showLoginOverlay(!!S.cfg.defaultClientId);
 })();

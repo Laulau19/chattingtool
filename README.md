@@ -19,10 +19,15 @@ Hinweis: Das Repository sollte öffentlich sein, sonst kann die App keine Update
 Windows zeigt beim ersten Start evtl. "Der Computer wurde geschützt" (nicht signiert):
 "Weitere Informationen" -> "Trotzdem ausführen".
 
-## Einrichtung für Login + Mod-Tools
-1. https://dev.twitch.tv/console/apps -> Anwendung registrieren
-2. OAuth-Redirect-URL: http://localhost | Kategorie: Chat Bot
-3. Client-ID in der App beim Anmelden einfügen.
+## Anmeldung (einmal einrichten)
+Twitch verlangt für jede App eine registrierte Client-ID (öffentlich, kein Geheimnis).
+Trage sie einmal in die Datei `config.json` ein, dann reicht für alle Nutzer ein Klick auf "Anmelden":
+
+    { "clientId": "DEINE_CLIENT_ID" }
+
+Die ID bekommst du unter https://dev.twitch.tv/console/apps (Anwendung registrieren,
+OAuth-Redirect-URL `http://localhost`, Kategorie "Chat Bot"). Nutze am besten die ID,
+mit der du dich bisher angemeldet hast. Ohne Eintrag fragt LauChat wie bisher nach der Client-ID.
 
 ## Bedienung
 - Kanalname links eintippen + Enter. Tab = Emote-/@Namen vervollständigen.
@@ -34,7 +39,7 @@ Windows zeigt beim ersten Start evtl. "Der Computer wurde geschützt" (nicht sig
 - Befehle: /timeout name [Sek|10m] [Grund], /ban, /unban, /delete <id>, /clear,
   /slow [Sek], /slowoff, /subs, /subsoff, /emoteonly, /emoteonlyoff,
   /followers [Dauer], /followersoff, /me
-- Zahnrad unten links: Look, Trennlinien, Schriftgröße, Aliase, 7TV-Paints, Layout, Version/Updates, Abmelden.
+- Zahnrad unten links: Look, Trennlinien, Zeitstempel an/aus, Schriftgröße, Aliase, 7TV-Paints, Layout, Version/Updates, Abmelden.
 - Einstellungen und Kanäle werden pro Twitch-Konto auf diesem Computer gespeichert.
 - Viele Kanäle: dezente Pfeile zum Durchschalten statt Scrollleiste.
 - Kanalliste, Konto-Leiste und Mod-Leiste lassen sich einzeln am Griff ⋮⋮ an jeden Rand ziehen; Größe am Rand der Leiste ziehen (Doppelklick = zurücksetzen), Mod-Leiste am Griff ◢.

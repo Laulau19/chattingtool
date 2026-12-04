@@ -77,6 +77,8 @@
 <div id="overlay" class="overlay" hidden>
   <div class="card">
     <h2>Mit Twitch anmelden</h2>
+    <p id="loginIntro">Melde dich mit deinem Twitch-Konto an, um zu schreiben und zu moderieren.</p>
+    <div id="ownId">
     <p>Für Chat-Schreiben und Mod-Aktionen braucht die App eine eigene Twitch-Anwendung (einmalig, kostenlos).</p>
     <ol>
       <li>Öffne die <a href="https://dev.twitch.tv/console/apps" id="devLink">Twitch Developer Console</a> und wähle „Anwendung registrieren“.</li>
@@ -84,6 +86,7 @@
       <li>Füge die Client-ID hier ein.</li>
     </ol>
     <input id="clientId" placeholder="Client-ID" spellcheck="false">
+    </div>
     <div id="loginErr" hidden></div>
     <div class="row">
       <button id="loginLater" type="button" class="ghost">Nur lesen</button>
@@ -102,6 +105,7 @@
         <button type="button" data-v="dark">Dunkel</button>
       </div>
       <label class="check sp"><input type="checkbox" id="divChk"> Nachrichten durch eine dünne Linie trennen</label>
+      <label class="check sp"><input type="checkbox" id="tsChk"> Zeitstempel vor den Nachrichten anzeigen</label>
     </section>
     <section>
       <label for="fsRange">Schriftgröße im Chat <output id="fsOut"></output></label>

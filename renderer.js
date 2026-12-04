@@ -341,6 +341,7 @@ function addMessage(ch, m) {
   if (S.prefs.mentionSound && !m.self && ((S.selfRe && S.selfRe.test(text)) || replyToMe)
       && (!document.hasFocus() || S.active !== ch.name)) playPing();
   pushRow(ch, row, true);
+  if (S.card && S.card.ch === ch.name && S.card.login === m.login && !$('#usercard').hidden) addCardRow(row);
   return row;
 }
 
@@ -591,7 +592,16 @@ function updateToolbar() {
 }
 
 /* ---------- User menu ---------- */
-function closeMenu() { $('#menu').hidden = true; $('#usercard').hidden = true; }
+function closeCard() {
+  const card = $('#usercard');
+  if (card.hidden) return;
+  card.hidden = true;
+  S.card = null;
+  const ch = cur();
+  if (ch) { ch.stick = true; ch.box.scrollTop = ch.box.scrollHeight; }
+  $('#jump').hidden = true;
+}
+function closeMenu() { $('#menu').hidden = true; closeCard(); }
 function openUserMenu(e, ch, m) {
   e.stopPropagation();
   const menu = $('#menu');
@@ -1129,6 +1139,23 @@ async function userProfile(uid) {
   uCache.set(uid, u);
   return u;
 }
+function ucHistRow(r) {
+  const d = el('div', r.classList.contains('deleted') || r.classList.contains('purged') ? 'gone' : '');
+  const body = r.querySelector('.body').cloneNode(true);
+  body.querySelectorAll('a').forEach((a) => a.replaceWith(document.createTextNode(a.textContent)));
+  d.append(el('span', 't', r.querySelector('.time').textContent), body);
+  return d;
+}
+function addCardRow(row) {
+  const c = S.card, hist = c.hist;
+  const stick = hist.scrollHeight - hist.scrollTop - hist.clientHeight < 24;
+  const none = hist.querySelector('.none');
+  if (none) none.remove();
+  hist.append(ucHistRow(row));
+  while (hist.childElementCount > 30) hist.firstElementChild.remove();
+  c.title.textContent = 'Letzte Nachrichten (' + hist.childElementCount + ')';
+  if (stick) hist.scrollTop = hist.scrollHeight;
+}
 async function openUserCard(e, ch, m) {
   e.preventDefault(); e.stopPropagation();
   $('#menu').hidden = true;
@@ -1146,7 +1173,7 @@ async function openUserCard(e, ch, m) {
   card.append(head);
   const desc = el('div', 'uc-desc'); card.append(desc);
 
-  const add = (parent, label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', () => { card.hidden = true; fn(); }); parent.append(b); };
+  const add = (parent, label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', () => { closeCard(); fn(); }); parent.append(b); };
   const sec = (title) => { const s = el('div', 'uc-sec'); s.append(el('h4', null, title)); card.append(s); return s; };
 
   const links = sec('Aktionen'), lb = el('div', 'uc-btns'); links.append(lb);
@@ -1161,21 +1188,18 @@ async function openUserCard(e, ch, m) {
   }
   const rows = [...ch.box.querySelectorAll('.msg')].filter((r) => r.dataset.login === m.login).slice(-10);
   const hs = sec('Letzte Nachrichten (' + rows.length + ')'), hist = el('div', 'uc-hist'); hs.append(hist);
-  if (!rows.length) hist.append(el('div', null, 'Keine Nachrichten im Verlauf.'));
-  for (const r of rows) {
-    const d = el('div', r.classList.contains('deleted') || r.classList.contains('purged') ? 'gone' : '');
-    const body = r.querySelector('.body').cloneNode(true);
-    body.querySelectorAll('a').forEach((a) => a.replaceWith(document.createTextNode(a.textContent)));
-    d.append(el('span', 't', r.querySelector('.time').textContent), body);
-    hist.append(d);
-  }
+  if (!rows.length) hist.append(el('div', 'none', 'Keine Nachrichten im Verlauf.'));
+  for (const r of rows) hist.append(ucHistRow(r));
+  S.card = { ch: ch.name, login: m.login, hist, title: hs.querySelector('h4') };
   card.hidden = false;
+  hist.scrollTop = hist.scrollHeight;
   const place = () => {
     const w = card.offsetWidth, h = card.offsetHeight;
     card.style.left = Math.max(8, Math.min(e.clientX, innerWidth - w - 8)) + 'px';
     card.style.top = Math.max(8, Math.min(e.clientY, innerHeight - h - 8)) + 'px';
   };
   place();
+  hist.scrollTop = hist.scrollHeight;
   if (S.user && m.uid) {
     try {
       const u = await userProfile(m.uid);
@@ -1188,6 +1212,7 @@ async function openUserCard(e, ch, m) {
         sub.textContent = [sub.textContent, bits.join(' · ')].filter(Boolean).join(' · ');
         desc.textContent = u.description || '';
         place();
+        hist.scrollTop = hist.scrollHeight;
       }
     } catch { /* ignore */ }
   }

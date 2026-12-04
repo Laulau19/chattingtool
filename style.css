@@ -339,3 +339,15 @@ body.dragging *{-webkit-app-region:no-drag!important}
 #emotePop img{max-width:128px;max-height:112px;object-fit:contain}
 #emotePop .ep-name{margin-top:6px;font-weight:600;font-size:13px;overflow-wrap:anywhere}
 #emotePop .ep-src{font-size:11px;color:var(--dim)}
+
+/* Angepinnte Nachricht unter dem Titel */
+#pinbar{display:flex;align-items:center;gap:8px;flex:none;padding:3px 18px;font-size:12px;line-height:1.5;color:var(--dim);background:var(--bg2);border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
+#pinbar .pin-ic{font-size:11px}
+#pinbar .pin-who{font-weight:600;color:var(--text);flex:none}
+#pinbar .pin-body{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+#pinbar .pin-until{flex:none;font-size:11px}
+#pinbar .emote{height:1.5em;margin:-.2em 1px}
+#pinbar button{flex:none;border:0;background:none;color:var(--dim);font-size:15px;line-height:1;padding:0 4px;border-radius:5px}
+#pinbar button:hover{color:var(--red)}
+.uc-meta{margin-top:8px;font-size:12.5px;color:var(--dim)}
+.uc-meta div{padding:1px 0}

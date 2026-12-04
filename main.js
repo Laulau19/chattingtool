@@ -34,7 +34,10 @@ const SCOPES = [
   'channel:edit:commercial',
   'user:manage:chat_color',
   'user:manage:whispers',
-  'user:manage:blocked_users'
+  'user:manage:blocked_users',
+  'moderator:read:followers',
+  'channel:manage:polls',
+  'channel:manage:predictions'
 ].join(' ');
 
 let win;

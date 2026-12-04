@@ -51,6 +51,11 @@ mit der du dich bisher angemeldet hast. Ohne Eintrag fragt LauChat wie bisher na
   /vip /unvip /mods /vips /announce[blue|green|orange|purple] /shoutout /raid /unraid /marker /commercial /color /w
   /block /unblock /shield /shieldoff /slow /subscribers /followers /emoteonly /uniquechat (+ jeweils ...off) und /me.
   Nach einem Update mit neuen Berechtigungen einmal abmelden und neu anmelden.
+- Pins: Angepinnte Nachricht steht klein unter dem Titel (nur für Mods/Streamer sichtbar, Twitch meldet Pins nicht aktiv, LauChat fragt alle 30 s).
+  /pin [id] [30s-30m] (ohne ID: letzte Nachricht), /unpin, Button "Pin" an der Nachricht, Rechtsklick -> "Nachricht anpinnen".
+- Umfragen/Vorhersagen (nur Streamer): /poll [60s] Frage | A | B, /endpoll, /prediction [2m] Frage | A | B,
+  /lockprediction, /cancelprediction, /resolveprediction <nr>.
+- Usercard: "Folgt seit" (Mods/Streamer) und Abo-Dauer in Monaten (aus den Chat-Daten, Twitch gibt kein genaues Datum).
 - Mit der Maus über ein Emote fahren: vergrößerte Vorschau mit Namen.
 - Shared Chat: Profilbild des Quell-Kanals vor jeder Nachricht (auch im eigenen Chat).
 - Rechtsklick auf Nachrichtentext: Nachricht oder Rohdaten kopieren (hilft bei der Fehlersuche).

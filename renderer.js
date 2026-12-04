@@ -416,7 +416,7 @@ function addMessage(ch, m) {
   row.append(body);
   row._d = { text, emotes: emotesTag, badges: badgesStr, srcRoom: foreign ? m.srcRoom : null };
   row._raw = m.raw || '';
-  body.addEventListener('contextmenu', (e) => openMsgMenu(e, row, text));
+  body.addEventListener('contextmenu', (e) => openMsgMenu(e, row, text, ch));
   let mention = false;
   const replyToMe = !!(m.reply && m.reply.login && S.user && m.reply.login.toLowerCase() === S.user.login.toLowerCase());
   if (!m.self && ((S.mentionRe && S.mentionRe.test(text)) || replyToMe)) { row.classList.add('mention'); mention = true; }
@@ -424,6 +424,7 @@ function addMessage(ch, m) {
   const acts = el('span', 'actions');
   const addBtn = (t, f, cls) => { const b = el('button', cls, t); b.type = 'button'; b.addEventListener('click', f); acts.append(b); };
   if (m.id && S.user) addBtn('↩ Antworten', () => startReply(ch, m, text));
+  if (m.id) addBtn('Pin', () => pinMessage(ch, m.id), 'mod-btn');
   if (m.id && m.uid && (!S.user || m.login !== S.user.login)) {
     addBtn('Löschen', () => mod.del(ch, m.id), 'mod-btn');
     addBtn('10 Min', () => mod.timeout(ch, m.uid, 600), 'mod-btn');
@@ -485,9 +486,12 @@ const CMD_SCOPE = (() => {
   add('color', 'user:manage:chat_color');
   add('w', 'user:manage:whispers');
   add('block unblock', 'user:manage:blocked_users');
+  add('pin unpin', 'moderator:manage:chat_messages');
+  add('poll endpoll', 'channel:manage:polls');
+  add('prediction lockprediction cancelprediction resolveprediction', 'channel:manage:predictions');
   return m;
 })();
-const HELP_TEXT = 'Befehle: /ban /unban /timeout /untimeout /delete /clear /warn /mod /unmod /vip /unvip /mods /vips '
+const HELP_TEXT = 'Befehle: /pin [id] [30s-30m] /unpin /poll [60s] Frage | A | B /endpoll /prediction [2m] Frage | A | B /lockprediction /cancelprediction /resolveprediction <nr> /ban /unban /timeout /untimeout /delete /clear /warn /mod /unmod /vip /unvip /mods /vips '
   + '/announce (+blue|green|orange|purple) /shoutout /raid /unraid /marker /commercial /color /w /block /unblock '
   + '/shield /shieldoff /slow /slowoff /subscribers /subscribersoff /followers /followersoff /emoteonly /emoteonlyoff '
   + '/uniquechat /uniquechatoff /me /help';
@@ -579,6 +583,90 @@ async function runCommand(ch, text) {
       case 'unblock': { const u = await lookup(); await helix('DELETE', '/users/blocks', { target_user_id: u.id }); info(u.display_name + ' wurde entblockt.'); break; }
       case 'shield': await helix('PUT', '/moderation/shield_mode', base(ch), { is_active: true }); info('Schutzmodus eingeschaltet.'); break;
       case 'shieldoff': await helix('PUT', '/moderation/shield_mode', base(ch), { is_active: false }); info('Schutzmodus ausgeschaltet.'); break;
+      case 'pin': {
+        let id = null, secs = null;
+        for (const x of a) {
+          if (/^[0-9a-f]{8}-[0-9a-f-]{20,}$/i.test(x)) id = x;
+          else if (/^\d+[sm]$/i.test(x)) secs = parseDur(x);
+          else throw new Error('Format: /pin [Nachrichten-ID] [30s bis 30m]');
+        }
+        if (!id) {
+          const last = [...ch.box.querySelectorAll('.msg[data-id]')].filter((r) => r.dataset.login !== S.user.login).pop();
+          if (!last) throw new Error('Keine Nachricht zum Anpinnen gefunden.');
+          id = last.dataset.id;
+        }
+        const params = { ...base(ch), message_id: id };
+        if (secs) params.duration_seconds = Math.min(Math.max(secs, 30), 1800);
+        await helix('PUT', '/chat/pins', params);
+        info('Nachricht angepinnt.');
+        refreshPin(ch);
+        break;
+      }
+      case 'unpin': {
+        const pin = await getPin(ch);
+        if (!pin) throw new Error('Es ist nichts angepinnt.');
+        await helix('DELETE', '/chat/pins', { ...base(ch), message_id: pin.message_id });
+        info('Pin entfernt.');
+        refreshPin(ch);
+        break;
+      }
+      case 'poll': {
+        owner();
+        const rest = a.slice();
+        let dur = 60;
+        if (/^\d+[sm]$/i.test(rest[0] || '')) dur = parseDur(rest.shift());
+        const parts = rest.join(' ').split('|').map((x) => x.trim()).filter(Boolean);
+        if (parts.length < 3) throw new Error('Format: /poll [60s|2m] Frage | Option 1 | Option 2 (bis 5 Optionen)');
+        const [title, ...choices] = parts;
+        if (title.length > 60) throw new Error('Die Frage darf höchstens 60 Zeichen haben.');
+        if (choices.length > 5) throw new Error('Eine Umfrage hat höchstens 5 Optionen.');
+        if (choices.some((x) => x.length > 25)) throw new Error('Jede Option darf höchstens 25 Zeichen haben.');
+        await helix('POST', '/polls', null, { broadcaster_id: ch.id, title, choices: choices.map((t) => ({ title: t })), duration: Math.min(Math.max(dur, 15), 1800) });
+        info('Umfrage gestartet: ' + title);
+        break;
+      }
+      case 'endpoll': {
+        owner();
+        const j = await helix('GET', '/polls', { broadcaster_id: ch.id, first: 1 });
+        const p = j.data && j.data[0];
+        if (!p || p.status !== 'ACTIVE') throw new Error('Es läuft keine Umfrage.');
+        await helix('PATCH', '/polls', null, { broadcaster_id: ch.id, id: p.id, status: 'TERMINATED' });
+        info('Umfrage beendet.');
+        break;
+      }
+      case 'prediction': {
+        owner();
+        const rest = a.slice();
+        let win = 120;
+        if (/^\d+[sm]$/i.test(rest[0] || '')) win = parseDur(rest.shift());
+        const parts = rest.join(' ').split('|').map((x) => x.trim()).filter(Boolean);
+        if (parts.length < 3) throw new Error('Format: /prediction [2m] Frage | Ergebnis 1 | Ergebnis 2 (bis 10)');
+        const [title, ...outs] = parts;
+        if (title.length > 45) throw new Error('Die Frage darf höchstens 45 Zeichen haben.');
+        if (outs.length > 10) throw new Error('Eine Vorhersage hat höchstens 10 Ergebnisse.');
+        if (outs.some((x) => x.length > 25)) throw new Error('Jedes Ergebnis darf höchstens 25 Zeichen haben.');
+        await helix('POST', '/predictions', null, { broadcaster_id: ch.id, title, outcomes: outs.map((t) => ({ title: t })), prediction_window: Math.min(Math.max(win, 30), 1800) });
+        info('Vorhersage gestartet: ' + title);
+        break;
+      }
+      case 'lockprediction': case 'cancelprediction': case 'resolveprediction': {
+        owner();
+        const j = await helix('GET', '/predictions', { broadcaster_id: ch.id, first: 1 });
+        const p = j.data && j.data[0];
+        if (!p || !['ACTIVE', 'LOCKED'].includes(p.status)) throw new Error('Es läuft keine Vorhersage.');
+        const body = { broadcaster_id: ch.id, id: p.id };
+        if (c === 'lockprediction') body.status = 'LOCKED';
+        else if (c === 'cancelprediction') body.status = 'CANCELED';
+        else {
+          const n = Number(a[0]);
+          const o = p.outcomes && p.outcomes[n - 1];
+          if (!o) throw new Error('Gewinner fehlt: /resolveprediction <1-' + ((p.outcomes || []).length || 2) + '>');
+          body.status = 'RESOLVED'; body.winning_outcome_id = o.id;
+        }
+        await helix('PATCH', '/predictions', null, body);
+        info({ lockprediction: 'Vorhersage gesperrt.', cancelprediction: 'Vorhersage abgebrochen.', resolveprediction: 'Vorhersage aufgelöst.' }[c]);
+        break;
+      }
       default: throw new Error('Unbekannter Befehl /' + c0 + '. Mit /help siehst du alle Befehle.');
     }
   });
@@ -610,7 +698,7 @@ function msgFromIrc(m, loginOverride) {
     id: t.id, uid: t['user-id'], login, name: t['display-name'] || login, raw: m.raw,
     color: t.color, text: m.trailing || '', emotes: t.emotes, badges: t.badges,
     srcRoom: t['source-room-id'] || null,
-    srcBadges: t['source-badges'],
+    srcBadges: t['source-badges'], badgeInfo: t['badge-info'], srcBadgeInfo: t['source-badge-info'],
     ts: Number(t['tmi-sent-ts']) || Date.now(), first: t['first-msg'] === '1',
     reply: t['reply-parent-msg-id'] ? {
       id: t['reply-parent-msg-id'], login: t['reply-parent-user-login'],
@@ -641,6 +729,7 @@ function handleLine(line) {
         mod: m.tags.mod === '1' || /broadcaster\//.test(m.tags.badges || '')
       };
       ch.box.classList.toggle('is-mod', ch.me.mod);
+      if (ch.me.mod && !ch.pinChecked) { ch.pinChecked = true; refreshPin(ch); }
       if (S.active === ch.name) updateToolbar();
       break;
     case 'PRIVMSG':
@@ -762,6 +851,8 @@ function selectChannel(name) {
   updateToolbar();
   renderReplyBar();
   renderInfo();
+  renderPin();
+  if (ch) refreshPin(ch);
   if (ch && Date.now() - (ch.infoAt || 0) > 30000) refreshInfo(ch);
   if (ch) { if (ch.stick) ch.box.scrollTop = ch.box.scrollHeight; $('#input').focus(); }
 }
@@ -788,13 +879,50 @@ function closeCard() {
   $('#jump').hidden = true;
 }
 function closeMenu() { $('#menu').hidden = true; closeCard(); }
-function openMsgMenu(e, row, text) {
+async function getPin(ch) {
+  const j = await helix('GET', '/chat/pins', base(ch));
+  return (j.data && j.data[0]) || null;
+}
+async function refreshPin(ch) {
+  if (!S.user || !ch.id || !ch.me || !ch.me.mod) {
+    if (ch.pin) { ch.pin = null; if (S.active === ch.name) renderPin(); }
+    return;
+  }
+  try { ch.pin = await getPin(ch); } catch { return; }
+  if (S.active === ch.name) renderPin();
+}
+function renderPin() {
+  const ch = cur(), bar = $('#pinbar');
+  const pin = ch && ch.pin;
+  if (!pin || (pin.ends_at && Date.parse(pin.ends_at) <= Date.now())) { bar.hidden = true; return; }
+  bar.querySelector('.pin-who').textContent = (pin.sender_user_name || pin.sender_user_login || '') + ':';
+  const body = bar.querySelector('.pin-body');
+  body.replaceChildren();
+  for (const f of (pin.message && pin.message.fragments) || []) {
+    if (f.type === 'emote' && f.emote && f.emote.id) {
+      body.append(makeEmote('https://static-cdn.jtvnw.net/emoticons/v2/' + encodeURIComponent(f.emote.id) + '/default/dark/2.0', f.text || '', false, twAlts(f.emote.id)));
+    } else body.append(buildContent(ch, f.text || '', ''));
+  }
+  if (!body.firstChild) body.append(buildContent(ch, (pin.message && pin.message.text) || '', ''));
+  bar.querySelector('.pin-until').textContent = pin.ends_at ? 'bis ' + new Date(pin.ends_at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : 'bis Stream-Ende';
+  bar.title = 'Angepinnt von ' + (pin.pinned_by_user_name || pin.pinned_by_user_login || '?') + ': ' + ((pin.message && pin.message.text) || '');
+  bar.hidden = false;
+}
+function pinMessage(ch, id) {
+  return mod.run(ch, async () => {
+    await helix('PUT', '/chat/pins', { ...base(ch), message_id: id });
+    addSystem(ch, 'Nachricht angepinnt.');
+    await refreshPin(ch);
+  });
+}
+function openMsgMenu(e, row, text, ch) {
   e.preventDefault(); e.stopPropagation();
   $('#usercard').hidden = true;
   const menu = $('#menu');
   menu.replaceChildren(el('div', 'h', 'Nachricht'));
   const add = (t, f) => { const b = el('button', null, t); b.type = 'button'; b.addEventListener('click', () => { closeMenu(); f(); }); menu.append(b); };
   add('Nachricht kopieren', () => api.copy(text));
+  if (ch && ch.me.mod && row.dataset.id) add('Nachricht anpinnen', () => pinMessage(ch, row.dataset.id));
   add('Rohdaten kopieren (Fehlersuche)', () => api.copy(row._raw || '(lokal erzeugte Nachricht, keine Rohdaten)'));
   menu.hidden = false;
   const w = menu.offsetWidth, h = menu.offsetHeight;
@@ -930,6 +1058,7 @@ function bindEmotePop() {
 }
 function bindUI() {
   bindEmotePop();
+  $('#pinX').addEventListener('click', () => { const ch = cur(); if (ch) runCommand(ch, '/unpin'); });
   $('#wMin').onclick = () => api.minimize();
   $('#wMax').onclick = () => api.maximize();
   api.onMaxState((v) => $('#winctl').classList.toggle('max', v));
@@ -1297,7 +1426,7 @@ function renderInfo() {
   box.append(document.createTextNode((lead && txt ? ' · ' : '') + txt));
   box.title = (i.live ? Number(i.viewers).toLocaleString('de-DE') + ' Zuschauer · ' : i.known ? 'Offline · ' : '') + txt;
 }
-setInterval(() => { const ch = cur(); if (ch) refreshInfo(ch); }, 30000);
+setInterval(() => { const ch = cur(); if (ch) { refreshInfo(ch); refreshPin(ch); } }, 30000);
 
 /* ---------- 7TV Paints ---------- */
 const P = { map: new Map(), defs: new Map(), tried: new Set(), queue: [], active: 0, bulk: false };
@@ -1408,6 +1537,25 @@ function addCardRow(row) {
   c.title.textContent = 'Letzte Nachrichten (' + hist.childElementCount + ')';
   if (stick) hist.scrollTop = hist.scrollHeight;
 }
+function fmtSince(iso) {
+  const d = new Date(iso), now = new Date();
+  let mths = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
+  if (now.getDate() < d.getDate()) mths--;
+  const y = Math.floor(mths / 12), mo = mths % 12, parts = [];
+  if (mths < 1) { const days = Math.max(0, Math.floor((now - d) / 86400000)); parts.push(days + (days === 1 ? ' Tag' : ' Tage')); }
+  else { if (y) parts.push(y + (y === 1 ? ' Jahr' : ' Jahre')); if (mo) parts.push(mo + (mo === 1 ? ' Monat' : ' Monate')); }
+  return d.toLocaleDateString('de-DE') + ' (' + parts.join(', ') + ')';
+}
+// Twitch nennt öffentlich nur die Monate des Abos (badge-info), kein genaues Startdatum
+function subLine(info) {
+  if (info == null) return '';
+  const hit = /(?:^|,)(subscriber|founder)\/(\d+)/.exec(info);
+  if (!hit) return 'Kein Abo';
+  const n = Number(hit[2]), d = new Date();
+  d.setMonth(d.getMonth() - n);
+  const since = String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  return (hit[1] === 'founder' ? 'Gründer-Abo: ' : 'Abonniert: ') + n + (n === 1 ? ' Monat' : ' Monate') + ' (seit ca. ' + since + ')';
+}
 async function openUserCard(e, ch, m) {
   e.preventDefault(); e.stopPropagation();
   $('#menu').hidden = true;
@@ -1424,6 +1572,17 @@ async function openUserCard(e, ch, m) {
   head.append(av, names);
   card.append(head);
   const desc = el('div', 'uc-desc'); card.append(desc);
+  const meta = el('div', 'uc-meta'), flRow = el('div'), sbRow = el('div');
+  meta.append(flRow, sbRow);
+  card.append(meta);
+  const foreign = !!(m.srcRoom && m.srcRoom !== ch.id);
+  let binfo = foreign ? undefined : m.badgeInfo;
+  if (binfo == null && !foreign) {
+    const prev = [...ch.box.querySelectorAll('.msg')].reverse().find((r) => r.dataset.login === m.login && r._d && r._d.badgeInfo != null);
+    if (prev) binfo = prev._d.badgeInfo;
+  }
+  const subText = subLine(binfo);
+  if (subText) sbRow.textContent = subText; else sbRow.hidden = true;
 
   const add = (parent, label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', () => { closeCard(); fn(); }); parent.append(b); };
   const sec = (title) => { const s = el('div', 'uc-sec'); s.append(el('h4', null, title)); card.append(s); return s; };
@@ -1452,6 +1611,22 @@ async function openUserCard(e, ch, m) {
   };
   place();
   hist.scrollTop = hist.scrollHeight;
+  if (m.uid && ch.id && m.uid === ch.id) { flRow.textContent = 'Streamer dieses Kanals'; }
+  else if (S.user && m.uid && ch.id) {
+    if (S.scopes && S.scopes.length && !S.scopes.includes('moderator:read:followers')) {
+      flRow.textContent = 'Folgt seit: Berechtigung fehlt (einmal ab- und neu anmelden)';
+    } else {
+      flRow.textContent = 'Folgt seit: …';
+      helix('GET', '/channels/followers', { broadcaster_id: ch.id, user_id: m.uid }).then((j) => {
+        const f = j.data && j.data[0];
+        flRow.textContent = f ? 'Folgt seit ' + fmtSince(f.followed_at) : 'Folgt dem Kanal nicht';
+        place();
+      }).catch((e) => {
+        flRow.textContent = /scope/i.test(e.message) ? 'Folgt seit: Berechtigung fehlt (einmal ab- und neu anmelden)' : 'Folgt seit: nur für Mods sichtbar';
+        place();
+      });
+    }
+  } else flRow.hidden = true;
   if (S.user && m.uid) {
     try {
       const u = await userProfile(m.uid);

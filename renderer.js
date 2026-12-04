@@ -7,15 +7,50 @@ const el = (tag, cls, text) => {
   return e;
 };
 const PAL = ['#FF4D4D', '#FF8A3D', '#E6B800', '#4CD964', '#32ADE6', '#5E5CE6', '#BF5AF2', '#FF5C93', '#2EC4B6', '#A3D977'];
-const DEF_PREFS = { theme: 'system', fontSize: 14, dockChannels: 'left', dockMod: 'head', dockW: 230, dockH: 50, paints: true, dividers: false };
+const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false };
+const defButtons = () => [60, 600, 3600, 86400].map((secs) => ({ type: 'timeout', secs, reason: '', label: '' }))
+  .concat([{ type: 'ban', reason: '', label: '' }, { type: 'unban', reason: '', label: '' }]);
+const defDocks = () => ({
+  channels: { edge: 'left', w: 230, h: 50 },
+  account: { edge: 'bottom', w: 230, h: 38 },
+  mod: { edge: 'head', scale: 1 }
+});
+const DOCK_LIM = { channels: { w: [110, 420], h: [34, 160] }, account: { w: [90, 320], h: [30, 80] } };
+const clampN = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const EDGES = ['left', 'right', 'top', 'bottom'];
+function normPrefs(p) {
+  p = p || {};
+  const out = { ...DEF_PREFS, aliases: [], ...p };
+  ['dockChannels', 'dockMod', 'dockW', 'dockH'].forEach((k) => delete out[k]);
+  const d = defDocks(), src = p.docks || {};
+  if (!p.docks) {
+    if (EDGES.includes(p.dockChannels)) d.channels.edge = p.dockChannels;
+    if (Number.isFinite(p.dockW)) d.channels.w = clampN(p.dockW, 110, 420);
+    if (Number.isFinite(p.dockH)) d.channels.h = clampN(p.dockH, 34, 160);
+    if (['head', 'foot'].includes(p.dockMod)) d.mod.edge = p.dockMod;
+  }
+  for (const name of ['channels', 'account']) {
+    const x = src[name] || {};
+    if (EDGES.includes(x.edge)) d[name].edge = x.edge;
+    for (const k of ['w', 'h']) if (Number.isFinite(x[k])) d[name][k] = clampN(x[k], ...DOCK_LIM[name][k]);
+  }
+  const m = src.mod || {};
+  if ([...EDGES, 'head', 'foot'].includes(m.edge)) d.mod.edge = m.edge;
+  if (Number.isFinite(m.scale)) d.mod.scale = clampN(m.scale, 0.7, 1.8);
+  out.keywords = Array.isArray(p.keywords) ? p.keywords.slice() : [];
+  out.usercardButtons = Array.isArray(p.usercardButtons) ? p.usercardButtons.map((b) => ({ ...b })) : defButtons();
+  out.pauseKey = p.pauseKey && p.pauseKey.code ? p.pauseKey : null;
+  out.docks = d;
+  return out;
+}
 const S = {
   cfg: {}, token: null, user: null, clientId: '',
   channels: new Map(), active: null,
   ws: null, joined: false, retry: 0,
   globalEmotes: new Map(), badges: new Map(), badgesLoaded: false,
   sent: [], sentIdx: 0,
-  prefs: { ...DEF_PREFS, aliases: [] },
-  mentionRe: null
+  prefs: normPrefs({}),
+  mentionRe: null, keywordRe: null, pauseHeld: false
 };
 const cur = () => S.channels.get(S.active);
 const darkMq = matchMedia('(prefers-color-scheme: dark)');
@@ -117,7 +152,7 @@ async function applyProfile() {
   let prof = null;
   try { prof = await api.getProfile(S.user.id); } catch { /* ignore */ }
   if (prof && prof.prefs && Object.keys(prof.prefs).length) {
-    S.prefs = { ...DEF_PREFS, aliases: [], ...prof.prefs };
+    S.prefs = normPrefs(prof.prefs);
     applyPrefs();
   } else savePrefs();
   return prof;
@@ -142,7 +177,9 @@ const ok7 = (e) => e && e.data && e.data.host && typeof e.data.host.url === 'str
 async function loadGlobalEmotes() {
   try {
     const j = await (await fetch('https://7tv.io/v3/emote-sets/global')).json();
-    for (const e of j.emotes || []) if (ok7(e)) S.globalEmotes.set(e.name, mk7(e));
+    const map = new Map();
+    for (const e of j.emotes || []) if (ok7(e)) map.set(e.name, mk7(e));
+    if (map.size) S.globalEmotes = map;
   } catch { /* offline */ }
 }
 async function loadChannelEmotes(ch) {
@@ -150,7 +187,9 @@ async function loadChannelEmotes(ch) {
     const r = await fetch('https://7tv.io/v3/users/twitch/' + ch.id);
     if (!r.ok) { addSystem(ch, 'Kein 7TV-Profil für diesen Kanal gefunden.'); return; }
     const j = await r.json();
-    for (const e of (j.emote_set && j.emote_set.emotes) || []) if (ok7(e)) ch.emotes.set(e.name, mk7(e));
+    const map = new Map();
+    for (const e of (j.emote_set && j.emote_set.emotes) || []) if (ok7(e)) map.set(e.name, mk7(e));
+    ch.emotes = map;
     addSystem(ch, `${ch.emotes.size} 7TV-Emotes geladen.`);
   } catch { /* ignore */ }
 }
@@ -204,7 +243,7 @@ function pushRow(ch, row, count) {
   ch.box.append(row);
   while (ch.box.childElementCount > 600) ch.box.firstElementChild.remove();
   if (S.active === ch.name) {
-    if (stick) ch.box.scrollTop = ch.box.scrollHeight; else $('#jump').hidden = false;
+    if (stick && !S.pauseHeld) ch.box.scrollTop = ch.box.scrollHeight; else $('#jump').hidden = false;
   } else if (count) { ch.unread++; scheduleList(); }
 }
 function addSystem(ch, text, kind) {
@@ -267,6 +306,7 @@ function addMessage(ch, m) {
   row.append(body);
   let mention = false;
   if (!m.self && S.mentionRe && S.mentionRe.test(text)) { row.classList.add('mention'); mention = true; }
+  if (!m.self && S.keywordRe && S.keywordRe.test(text)) row.classList.add('keyword');
   const acts = el('span', 'actions');
   const addBtn = (t, f, cls) => { const b = el('button', cls, t); b.type = 'button'; b.addEventListener('click', f); acts.append(b); };
   if (m.id && S.user) addBtn('↩ Antworten', () => startReply(ch, m, text));
@@ -431,6 +471,7 @@ const saveChannels = () => api.setConfig({ channels: [...S.channels.keys()], pro
 let listQueued = false;
 function scheduleList() { if (!listQueued) { listQueued = true; requestAnimationFrame(() => { listQueued = false; renderList(); }); } }
 function renderList() {
+  if (S.reordering) return;
   const ul = $('#chlist');
   ul.replaceChildren();
   for (const ch of S.channels.values()) {
@@ -440,14 +481,16 @@ function renderList() {
     const x = el('button', 'x', '×'); x.type = 'button'; x.title = 'Kanal entfernen';
     x.addEventListener('click', (e) => { e.stopPropagation(); removeChannel(ch.name); });
     li.append(x);
-    li.addEventListener('click', () => selectChannel(ch.name));
+    li.dataset.name = ch.name;
+    li.addEventListener('click', () => { if (!S.suppressClick) selectChannel(ch.name); });
+    li.addEventListener('pointerdown', (e) => startReorder(e, li));
     ul.append(li);
   }
   const sel = ul.querySelector('li.sel');
   if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   requestAnimationFrame(updateChev);
 }
-const horiz = () => S.prefs.dockChannels === 'top' || S.prefs.dockChannels === 'bottom';
+const horiz = () => S.prefs.docks.channels.edge === 'top' || S.prefs.docks.channels.edge === 'bottom';
 function updateChev() {
   const ul = $('#chlist'), h = horiz();
   const pos = h ? ul.scrollLeft : ul.scrollTop, size = h ? ul.clientWidth : ul.clientHeight, total = h ? ul.scrollWidth : ul.scrollHeight;
@@ -516,6 +559,8 @@ function updateToolbar() {
   const ch = cur();
   const r = (ch && ch.room) || {};
   $('#modbar').hidden = !(ch && ch.me.mod);
+  $('#dockMod').hidden = $('#modbar').hidden;
+  applyCorner();
   $('#bSlow').classList.toggle('on', Number(r.slow) > 0);
   $('#bSubs').classList.toggle('on', r['subs-only'] === '1');
   $('#bEmote').classList.toggle('on', r['emote-only'] === '1');
@@ -626,11 +671,16 @@ function bindUI() {
   $('#wMax').onclick = () => api.maximize();
   api.onMaxState((v) => $('#winctl').classList.toggle('max', v));
   api.isMaximized().then((v) => $('#winctl').classList.toggle('max', v));
+  const addIn = $('#addch');
+  const hideAdd = () => { addIn.hidden = true; addIn.value = ''; };
+  $('#addBtn').onclick = () => { if (addIn.hidden) { addIn.hidden = false; addIn.focus(); } else hideAdd(); };
   $('#addform').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (addChannel($('#addch').value)) $('#addch').value = '';
-    else $('#addch').select();
+    if (addChannel(addIn.value)) hideAdd(); else addIn.select();
   });
+  addIn.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); hideAdd(); } });
+  addIn.addEventListener('blur', () => setTimeout(() => { if (!addIn.value) addIn.hidden = true; }, 150));
+  $('#reloadBtn').onclick = reloadActive;
   $('#accBtn').onclick = openLogin;
   $('#wClose').onclick = () => api.close();
   $('#loginLater').onclick = () => { $('#overlay').hidden = true; };
@@ -684,21 +734,41 @@ const savePrefs = () => api.setConfig({ prefs: S.prefs, profileId: S.user ? S.us
 function recolor() {
   document.querySelectorAll('.name').forEach((b) => { clearPaint(b); applyPaint(b); });
 }
-function applySizes() {
-  const r = document.documentElement.style;
-  r.setProperty('--dockW', S.prefs.dockW + 'px');
-  r.setProperty('--dockH', S.prefs.dockH + 'px');
-  const vert = S.prefs.dockChannels === 'left' || S.prefs.dockChannels === 'right';
-  const app = $('#app');
-  if (vert && S.prefs.dockW < 160) app.dataset.narrow = ''; else delete app.dataset.narrow;
-  requestAnimationFrame(updateChev);
+const REG = { left: '#regLeft', right: '#regRight', top: '#regTop', bottom: '#regBottom' };
+function placeDock(el, edge) {
+  const reg = $(REG[edge]);
+  if (el.parentElement !== reg) { if (edge === 'left' || edge === 'top') reg.prepend(el); else reg.append(el); }
+  el.dataset.edge = edge;
+  el.dataset.orient = (edge === 'left' || edge === 'right') ? 'v' : 'h';
+}
+function applyCorner() {
+  document.querySelectorAll('.corner-h,.corner-v').forEach((e) => e.classList.remove('corner-h', 'corner-v'));
+  const top = [...$('#regTop').children].find((e) => !e.hidden);
+  const right = [...$('#regRight').children].reverse().find((e) => !e.hidden);
+  if (top) top.classList.add('corner-h');
+  else if (right) right.classList.add('corner-v');
+  else $('#chhead').classList.add('corner-h');
 }
 function applyDocks() {
-  const d = S.prefs.dockChannels;
-  $('#app').dataset.dock = d;
-  const mb = $('#modbar');
-  if (S.prefs.dockMod === 'foot') { $('#composer').prepend(mb); mb.classList.add('foot'); }
-  else { $('#chhead').append(mb); mb.classList.remove('foot'); }
+  const D = S.prefs.docks;
+  for (const [name, id] of [['channels', '#dockChannels'], ['account', '#dockAccount']]) {
+    const el = $(id), d = D[name];
+    placeDock(el, d.edge);
+    const vert = el.dataset.orient === 'v';
+    el.style.width = vert ? d.w + 'px' : '';
+    el.style.height = vert ? '' : d.h + 'px';
+    if (vert && d.w < 160) el.dataset.narrow = ''; else delete el.dataset.narrow;
+  }
+  const m = D.mod, mb = $('#modbar'), dm = $('#dockMod');
+  document.documentElement.style.setProperty('--modScale', m.scale);
+  if (m.edge === 'head') { $('#chhead').append(mb); $('#dockStore').append(dm); }
+  else if (m.edge === 'foot') { $('#composer').prepend(mb); $('#dockStore').append(dm); }
+  else { dm.append(mb); placeDock(dm, m.edge); }
+  mb.classList.toggle('foot', m.edge === 'foot');
+  mb.classList.toggle('vert', m.edge === 'left' || m.edge === 'right');
+  dm.hidden = mb.hidden;
+  applyCorner();
+  requestAnimationFrame(updateChev);
 }
 function applyPrefs() {
   const p = S.prefs, root = document.documentElement;
@@ -706,7 +776,7 @@ function applyPrefs() {
   root.style.setProperty('--fs', p.fontSize + 'px');
   if (p.dividers) root.dataset.dividers = '1'; else delete root.dataset.dividers;
   buildMention();
-  applySizes();
+  buildKeywords();
   applyDocks();
   recolor();
   const ch = cur();
@@ -735,6 +805,7 @@ function renderSettings() {
     c.append(x);
     chips.append(c);
   });
+  renderExtras();
 }
 function changePrefs() { applyPrefs(); renderSettings(); savePrefs(); }
 function openSettings() { renderSettings(); $('#settings').hidden = false; $('#setDone').focus(); }
@@ -758,54 +829,86 @@ function bindSettings() {
   $('#setLogout').onclick = () => { logout(); renderSettings(); };
   $('#setLogin').onclick = openLogin;
   $('#paintsChk').addEventListener('change', (e) => { S.prefs.paints = e.target.checked; changePrefs(); });
-  $('#dockReset').onclick = () => { Object.assign(S.prefs, { dockChannels: 'left', dockMod: 'head', dockW: 230, dockH: 50 }); changePrefs(); };
-  const rz = $('#sideResizer');
-  rz.addEventListener('dblclick', () => { S.prefs.dockW = 230; S.prefs.dockH = 50; applySizes(); savePrefs(); });
-  rz.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    const d = S.prefs.dockChannels;
-    document.body.classList.add('dragging');
-    const move = (ev) => {
-      const W = innerWidth, H = innerHeight;
-      const v = d === 'left' ? ev.clientX : d === 'right' ? W - ev.clientX : d === 'top' ? ev.clientY : H - ev.clientY;
-      if (d === 'left' || d === 'right') S.prefs.dockW = Math.round(Math.min(420, Math.max(110, v)));
-      else S.prefs.dockH = Math.round(Math.min(160, Math.max(34, v)));
-      applySizes();
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      document.body.classList.remove('dragging');
-      savePrefs();
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up, { once: true });
+  $('#dockReset').onclick = () => {
+    ['#dockChannels', '#dockAccount', '#dockMod'].forEach((id) => $('#dockStore').append($(id)));
+    S.prefs.docks = defDocks();
+    changePrefs();
+  };
+  document.querySelectorAll('.dock .resizer').forEach((rz) => {
+    const el = rz.parentElement, name = el.dataset.dock;
+    rz.addEventListener('dblclick', () => {
+      const d = defDocks()[name];
+      Object.assign(S.prefs.docks[name], { w: d.w, h: d.h });
+      applyDocks(); savePrefs();
+    });
+    rz.addEventListener('pointerdown', (e) => startResize(name, el, e));
   });
-
   $('#dockHandle').addEventListener('pointerdown', (e) => startDockDrag('channels', e));
+  $('#accGrip').addEventListener('pointerdown', (e) => startDockDrag('account', e));
   $('#modGrip').addEventListener('pointerdown', (e) => startDockDrag('mod', e));
+  $('#modScale').addEventListener('pointerdown', startScale);
+  $('#modScale').addEventListener('dblclick', () => { S.prefs.docks.mod.scale = 1; applyDocks(); savePrefs(); });
 }
 
-function startDockDrag(kind, e) {
+function startResize(name, el, e) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  document.body.classList.add('dragging');
+  const move = (ev) => {
+    const r = el.getBoundingClientRect(), d = S.prefs.docks[name], edge = d.edge;
+    const v = edge === 'left' ? ev.clientX - r.left : edge === 'right' ? r.right - ev.clientX
+      : edge === 'top' ? ev.clientY - r.top : r.bottom - ev.clientY;
+    const k = (edge === 'left' || edge === 'right') ? 'w' : 'h';
+    d[k] = Math.round(clampN(v, ...DOCK_LIM[name][k]));
+    applyDocks();
+  };
+  const up = () => { window.removeEventListener('pointermove', move); document.body.classList.remove('dragging'); savePrefs(); };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up, { once: true });
+}
+function startScale(e) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  const sx = e.clientX, sy = e.clientY, s0 = S.prefs.docks.mod.scale;
+  document.body.classList.add('dragging');
+  const move = (ev) => {
+    S.prefs.docks.mod.scale = Math.round(clampN(s0 + ((ev.clientX - sx) + (ev.clientY - sy)) / 240, 0.7, 1.8) * 100) / 100;
+    applyDocks();
+  };
+  const up = () => { window.removeEventListener('pointermove', move); document.body.classList.remove('dragging'); savePrefs(); };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up, { once: true });
+}
+function dropTarget(name, x, y) {
+  const W = innerWidth, H = innerHeight;
+  if (name === 'mod') {
+    if (x < 90) return 'left';
+    if (x > W - 90) return 'right';
+    if (y < 28) return 'top';
+    if (y > H - 28) return 'bottom';
+    return y < H / 2 ? 'head' : 'foot';
+  }
+  const d = { left: x, right: W - x, top: y, bottom: H - y };
+  return Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a));
+}
+function previewRect(name, t) {
+  const W = innerWidth, H = innerHeight, d = S.prefs.docks[name];
+  const tw = name === 'mod' ? 96 : d.w, th = name === 'mod' ? 40 : d.h;
+  return {
+    left: [0, 0, tw, H], right: [W - tw, 0, tw, H], top: [0, 0, W, th], bottom: [0, H - th, W, th],
+    head: [0, 0, W, 46], foot: [0, H - 80, W, 44]
+  }[t];
+}
+function startDockDrag(name, e) {
   if (e.button !== 0) return;
   e.preventDefault();
   const pv = $('#dockPreview');
   let target = null, cancelled = false;
   document.body.classList.add('dragging');
-  const place = (x, y, w, h) => Object.assign(pv.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
   const move = (ev) => {
-    const W = innerWidth, H = innerHeight, x = ev.clientX, y = ev.clientY;
-    if (kind === 'channels') {
-      const d = { left: x, right: W - x, top: y, bottom: H - y };
-      target = Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a));
-      if (target === 'left') place(0, 0, S.prefs.dockW, H);
-      else if (target === 'right') place(W - S.prefs.dockW, 0, S.prefs.dockW, H);
-      else if (target === 'top') place(0, 0, W, S.prefs.dockH);
-      else place(0, H - S.prefs.dockH, W, S.prefs.dockH);
-    } else {
-      target = y < H / 2 ? 'head' : 'foot';
-      if (target === 'head') place(0, 0, W, 46); else place(0, H - 80, W, 44);
-    }
+    target = dropTarget(name, ev.clientX, ev.clientY);
+    const [x, y, w, h] = previewRect(name, target);
+    Object.assign(pv.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
     pv.hidden = false;
   };
   const end = () => {
@@ -813,15 +916,58 @@ function startDockDrag(kind, e) {
     window.removeEventListener('keydown', key);
     document.body.classList.remove('dragging');
     pv.hidden = true;
-    if (target && !cancelled) {
-      if (kind === 'channels') S.prefs.dockChannels = target; else S.prefs.dockMod = target;
-      applyPrefs(); savePrefs();
-    }
+    if (target && !cancelled) { S.prefs.docks[name].edge = target; applyPrefs(); savePrefs(); }
   };
   const key = (ev) => { if (ev.key === 'Escape') { cancelled = true; end(); } };
   window.addEventListener('pointermove', move);
   window.addEventListener('keydown', key);
   window.addEventListener('pointerup', end, { once: true });
+}
+
+/* ---------- Kanäle sortieren (Ziehen) ---------- */
+function startReorder(e, li) {
+  if (e.button !== 0 || (e.target.closest && e.target.closest('.x'))) return;
+  const ul = $('#chlist'), h = horiz(), sx = e.clientX, sy = e.clientY;
+  let dragging = false, target = null, after = false;
+  const items = () => [...ul.querySelectorAll('li')];
+  const clearMarks = () => items().forEach((it) => it.classList.remove('drop-before', 'drop-after'));
+  const move = (ev) => {
+    if (!dragging) {
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      dragging = true; S.reordering = true;
+      li.classList.add('dragging');
+      document.body.classList.add('dragging');
+    }
+    const r = ul.getBoundingClientRect(), pos = h ? ev.clientX : ev.clientY;
+    const lo = h ? r.left : r.top, hi = h ? r.right : r.bottom;
+    if (pos < lo + 28) ul.scrollBy({ [h ? 'left' : 'top']: -12 });
+    else if (pos > hi - 28) ul.scrollBy({ [h ? 'left' : 'top']: 12 });
+    clearMarks();
+    target = null;
+    for (const it of items()) {
+      if (it === li) continue;
+      const b = it.getBoundingClientRect(), mid = h ? (b.left + b.right) / 2 : (b.top + b.bottom) / 2;
+      target = it; after = pos >= mid;
+      if (pos < mid) break;
+    }
+    if (target) target.classList.add(after ? 'drop-after' : 'drop-before');
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    if (!dragging) return;
+    document.body.classList.remove('dragging');
+    S.suppressClick = true;
+    setTimeout(() => { S.suppressClick = false; }, 0);
+    const names = items().map((it) => it.dataset.name).filter((n) => n !== li.dataset.name);
+    if (target) names.splice(names.indexOf(target.dataset.name) + (after ? 1 : 0), 0, li.dataset.name);
+    else names.push(li.dataset.name);
+    S.channels = new Map(names.map((n) => [n, S.channels.get(n)]));
+    S.reordering = false;
+    saveChannels();
+    renderList();
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up, { once: true });
 }
 
 /* ---------- Kanal-Titel / Live-Status ---------- */
@@ -968,11 +1114,12 @@ async function openUserCard(e, ch, m) {
   const links = sec('Aktionen'), lb = el('div', 'uc-btns'); links.append(lb);
   add(lb, '@ erwähnen', () => { const i = $('#input'); i.value += (i.value && !i.value.endsWith(' ') ? ' ' : '') + '@' + m.login + ' '; i.focus(); });
   add(lb, 'Auf Twitch öffnen', () => api.openExternal('https://www.twitch.tv/' + encodeURIComponent(m.login)));
-  if (ch.me.mod && m.uid && (!S.user || m.login !== S.user.login)) {
+  if (ch.me.mod && m.uid && (!S.user || m.login !== S.user.login) && S.prefs.usercardButtons.length) {
     const ms = sec('Moderation'), mb = el('div', 'uc-btns'); ms.append(mb);
-    [['1 Min', 60], ['10 Min', 600], ['1 Std', 3600], ['1 Tag', 86400]].forEach(([t, secs]) => add(mb, 'Timeout ' + t, () => mod.timeout(ch, m.uid, secs)));
-    add(mb, 'Bannen', () => mod.ban(ch, m.uid), 'danger');
-    add(mb, 'Entbannen', () => mod.unban(ch, m.uid));
+    for (const b of S.prefs.usercardButtons) {
+      add(mb, btnLabel(b), () => (b.type === 'timeout' ? mod.timeout(ch, m.uid, b.secs, b.reason)
+        : b.type === 'ban' ? mod.ban(ch, m.uid, b.reason) : mod.unban(ch, m.uid)), b.type === 'ban' ? 'danger' : '');
+    }
   }
   const rows = [...ch.box.querySelectorAll('.msg')].filter((r) => r.dataset.login === m.login).slice(-10);
   const hs = sec('Letzte Nachrichten (' + rows.length + ')'), hist = el('div', 'uc-hist'); hs.append(hist);
@@ -1006,6 +1153,133 @@ async function openUserCard(e, ch, m) {
   }
 }
 
+/* ---------- Hotkey, Keywords, Usercard-Buttons, Neu laden ---------- */
+function buildKeywords() {
+  const k = S.prefs.keywords;
+  S.keywordRe = k.length ? new RegExp('(?<![\\p{L}\\p{N}_])(?:' + k.map(esc).join('|') + ')(?![\\p{L}\\p{N}_])', 'iu') : null;
+}
+function fmtDur(s) {
+  const f = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  if (s % 604800 === 0) return f(s / 604800, 'Woche', 'Wochen');
+  if (s % 86400 === 0) return f(s / 86400, 'Tag', 'Tage');
+  if (s % 3600 === 0) return s / 3600 + ' Std';
+  if (s % 60 === 0) return s / 60 + ' Min';
+  return s + ' Sek';
+}
+const btnLabel = (b) => b.label || (b.type === 'timeout' ? 'Timeout ' + fmtDur(b.secs) : b.type === 'ban' ? 'Bannen' : 'Entbannen');
+const KEY_NAMES = {
+  ControlLeft: 'Strg (links)', ControlRight: 'Strg (rechts)', AltLeft: 'Alt', AltRight: 'Alt Gr',
+  ShiftLeft: 'Umschalt (links)', ShiftRight: 'Umschalt (rechts)', Space: 'Leertaste', Tab: 'Tab', CapsLock: 'Feststelltaste'
+};
+const keyLabel = (e) => KEY_NAMES[e.code] || (e.key && e.key.length === 1 ? e.key.toUpperCase() : e.key || e.code);
+
+function setPause(v) {
+  if (S.pauseHeld === v) return;
+  S.pauseHeld = v;
+  $('#pausePill').hidden = !v;
+  if (!v) {
+    const ch = cur();
+    if (ch && ch.stick) { ch.box.scrollTop = ch.box.scrollHeight; $('#jump').hidden = true; }
+  }
+}
+function captureKey() {
+  const btn = $('#pauseKeyBtn');
+  btn.textContent = 'Drücke eine Taste … (Esc bricht ab)';
+  S.capturing = true;
+  const done = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    window.removeEventListener('keydown', done, true);
+    S.capturing = false;
+    if (e.key !== 'Escape') { S.prefs.pauseKey = { code: e.code, label: keyLabel(e) }; changePrefs(); }
+    else renderSettings();
+  };
+  window.addEventListener('keydown', done, true);
+}
+async function reloadActive() {
+  const ch = cur(), btn = $('#reloadBtn');
+  btn.classList.remove('spin'); void btn.offsetWidth; btn.classList.add('spin');
+  setTimeout(() => btn.classList.remove('spin'), 900);
+  loadGlobalEmotes();
+  if (!P.bulk) { P.tried.clear(); loadPaintsBulk(); }
+  if (!ch) return;
+  S.badgesLoaded = false; S.badges.clear(); ch.badges.clear();
+  if (ch.id) { loadChannelEmotes(ch); loadBadges(ch); refreshInfo(ch); }
+  if (S.ws && S.ws.readyState === 1 && S.joined) {
+    S.ws.send('PART #' + ch.name);
+    setTimeout(() => { if (S.ws && S.ws.readyState === 1) S.ws.send('JOIN #' + ch.name); }, 400);
+  } else connect();
+  addSystem(ch, 'Kanal wird neu geladen …');
+}
+
+function renderUcList() {
+  const box = $('#ucBtnList'), list = S.prefs.usercardButtons;
+  box.replaceChildren();
+  if (!list.length) box.append(el('p', null, 'Keine Buttons. Die Usercard zeigt dann keinen Moderations-Bereich.'));
+  list.forEach((b, i) => {
+    const row = el('div', 'ucItem');
+    row.append(el('span', 'ucName', btnLabel(b)), el('span', 'ucDet', b.reason ? 'Grund: ' + b.reason : ''));
+    const mv = (d) => { const t = list[i + d]; list[i + d] = b; list[i] = t; changePrefs(); };
+    const mk = (txt, title, fn, cls, dis) => {
+      const x = el('button', cls, txt); x.type = 'button'; x.title = title; x.disabled = !!dis;
+      x.addEventListener('click', fn); row.append(x);
+    };
+    mk('▲', 'Nach oben', () => mv(-1), '', i === 0);
+    mk('▼', 'Nach unten', () => mv(1), '', i === list.length - 1);
+    mk('×', 'Entfernen', () => { list.splice(i, 1); changePrefs(); }, 'del');
+    box.append(row);
+  });
+}
+function renderExtras() {
+  if (!S.capturing) $('#pauseKeyBtn').textContent = S.prefs.pauseKey ? 'Taste: ' + S.prefs.pauseKey.label + ' (ändern)' : 'Nicht gesetzt – Taste festlegen';
+  $('#pauseKeyClear').hidden = !S.prefs.pauseKey;
+  const chips = $('#kwChips');
+  chips.replaceChildren();
+  S.prefs.keywords.forEach((k) => {
+    const c = el('span', 'chip kw');
+    c.append(el('span', null, k));
+    const x = el('button', null, '×'); x.type = 'button'; x.title = 'Keyword entfernen';
+    x.addEventListener('click', () => { S.prefs.keywords = S.prefs.keywords.filter((n) => n !== k); changePrefs(); });
+    c.append(x);
+    chips.append(c);
+  });
+  $('#ucDur').hidden = $('#ucType').value !== 'timeout';
+  renderUcList();
+}
+function bindExtras() {
+  window.addEventListener('keydown', (e) => {
+    const k = S.prefs.pauseKey;
+    if (S.capturing || !k || e.code !== k.code || e.repeat) return;
+    setPause(true);
+  }, true);
+  window.addEventListener('keyup', (e) => { const k = S.prefs.pauseKey; if (k && e.code === k.code) setPause(false); }, true);
+  window.addEventListener('blur', () => setPause(false));
+  $('#pauseKeyBtn').onclick = captureKey;
+  $('#pauseKeyClear').onclick = () => { S.prefs.pauseKey = null; setPause(false); changePrefs(); };
+  $('#kwIn').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const k = e.target.value.trim().toLowerCase().slice(0, 40);
+    if (k && !S.prefs.keywords.includes(k) && S.prefs.keywords.length < 50) { S.prefs.keywords.push(k); changePrefs(); }
+    e.target.value = '';
+  });
+  $('#ucType').addEventListener('change', () => { $('#ucDur').hidden = $('#ucType').value !== 'timeout'; });
+  $('#ucAdd').onclick = () => {
+    const type = $('#ucType').value, err = $('#ucErr');
+    err.hidden = true;
+    const b = { type, reason: $('#ucReason').value.trim().slice(0, 100), label: $('#ucLabel').value.trim().slice(0, 24) };
+    if (type === 'timeout') {
+      const secs = parseDur($('#ucDur').value.trim());
+      if (!secs || secs > 1209600) { err.textContent = 'Bitte eine Dauer bis 2 Wochen angeben, z. B. 30s, 10m, 1h, 2d, 2w.'; err.hidden = false; return; }
+      b.secs = secs;
+    }
+    if (S.prefs.usercardButtons.length >= 20) { err.textContent = 'Maximal 20 Buttons.'; err.hidden = false; return; }
+    S.prefs.usercardButtons.push(b);
+    $('#ucDur').value = ''; $('#ucReason').value = ''; $('#ucLabel').value = '';
+    changePrefs();
+  };
+  $('#ucReset').onclick = () => { S.prefs.usercardButtons = defButtons(); changePrefs(); };
+}
+
 /* ---------- Updates ---------- */
 function renderUpdate(u) {
   if (!u) return;
@@ -1034,10 +1308,11 @@ function bindUpdates() {
 (async function init() {
   S.cfg = await api.getConfig();
   S.token = S.cfg.token || null;
-  S.prefs = { ...S.prefs, ...(S.cfg.prefs || {}) };
+  S.prefs = normPrefs(S.cfg.prefs);
   bindUI();
   bindChev();
   bindSettings();
+  bindExtras();
   bindUpdates();
   applyPrefs();
   if (S.token) await validate();

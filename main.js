@@ -5,6 +5,9 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { autoUpdater } = require('electron-updater');
 
+// Einstellungen und Login bleiben im alten Ordner, damit beim Umbenennen nichts verloren geht
+app.setPath('userData', path.join(app.getPath('appData'), 'Twitch Chat'));
+
 const REDIRECT = 'http://localhost';
 const SCOPES = [
   'chat:read', 'chat:edit',
@@ -18,6 +21,30 @@ const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
 const load = () => { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); } catch { return {}; } };
 const save = (c) => fs.writeFileSync(cfgFile(), JSON.stringify(c));
 
+function cleanDocks(d) {
+  if (!d || typeof d !== 'object') return undefined;
+  const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : undefined);
+  const out = {};
+  for (const name of ['channels', 'account']) {
+    const s = d[name];
+    if (!s || typeof s !== 'object') continue;
+    const o = {};
+    if (['left', 'right', 'top', 'bottom'].includes(s.edge)) o.edge = s.edge;
+    const w = num(s.w, 90, 420), h = num(s.h, 30, 160);
+    if (w !== undefined) o.w = w;
+    if (h !== undefined) o.h = h;
+    out[name] = o;
+  }
+  const m = d.mod;
+  if (m && typeof m === 'object') {
+    const o = {};
+    if (['head', 'foot', 'left', 'right', 'top', 'bottom'].includes(m.edge)) o.edge = m.edge;
+    if (Number.isFinite(m.scale)) o.scale = Math.min(1.8, Math.max(0.7, Math.round(m.scale * 100) / 100));
+    out.mod = o;
+  }
+  return out;
+}
+
 function cleanPrefs(p) {
   const o = {};
   if (!p || typeof p !== 'object') return o;
@@ -29,6 +56,24 @@ function cleanPrefs(p) {
   }
   if (Number.isFinite(p.dockW)) o.dockW = Math.min(420, Math.max(110, Math.round(p.dockW)));
   if (Number.isFinite(p.dockH)) o.dockH = Math.min(160, Math.max(34, Math.round(p.dockH)));
+  const dk = cleanDocks(p.docks);
+  if (dk) o.docks = dk;
+  const uniq = (arr, max, len) => [...new Set(arr.filter((x) => typeof x === 'string').map((x) => x.trim().toLowerCase().slice(0, len)).filter(Boolean))].slice(0, max);
+  if (Array.isArray(p.keywords)) o.keywords = uniq(p.keywords, 50, 40);
+  if (p.pauseKey === null) o.pauseKey = null;
+  else if (p.pauseKey && typeof p.pauseKey === 'object' && /^[A-Za-z0-9]{1,24}$/.test(String(p.pauseKey.code || ''))) {
+    o.pauseKey = { code: p.pauseKey.code, label: String(p.pauseKey.label || p.pauseKey.code).slice(0, 24) };
+  }
+  if (Array.isArray(p.usercardButtons)) {
+    o.usercardButtons = p.usercardButtons
+      .filter((b) => b && typeof b === 'object' && ['timeout', 'ban', 'unban'].includes(b.type)).slice(0, 20)
+      .map((b) => ({
+        type: b.type,
+        secs: b.type === 'timeout' ? Math.min(1209600, Math.max(1, Math.round(Number(b.secs) || 600))) : undefined,
+        reason: typeof b.reason === 'string' ? b.reason.slice(0, 100) : '',
+        label: typeof b.label === 'string' ? b.label.slice(0, 24) : ''
+      }));
+  }
   if (typeof p.paints === 'boolean') o.paints = p.paints;
   if (typeof p.dividers === 'boolean') o.dividers = p.dividers;
   if (['left', 'right', 'top', 'bottom'].includes(p.dockChannels)) o.dockChannels = p.dockChannels;
@@ -45,7 +90,7 @@ function createWindow() {
     width: 1100, height: 720, minWidth: 760, minHeight: 480,
     frame: false, show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e20' : '#ffffff',
-    title: 'Twitch Chat',
+    title: 'LauChat',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true

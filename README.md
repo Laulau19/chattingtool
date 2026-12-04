@@ -1,4 +1,4 @@
-# Twitch Chat (macOS-Stil)
+# LauChat
 
 ## Installation und Updates (GitHub)
 Erstes Mal:
@@ -7,7 +7,7 @@ Erstes Mal:
 2. Repository -> Releases -> "Create a new release":
    Tag "v1.1.0" eingeben (muss zur "version" in package.json passen), Release veröffentlichen.
 3. Unter Actions läuft jetzt der Bau (ca. 5 Min.). Danach hängt im Release
-   "Twitch Chat Setup 1.1.0.exe". Diese Datei einmal installieren.
+   "LauChat-Setup-<Version>.exe". Diese Datei einmal installieren.
 
 Spätere Updates:
 - Geänderte Dateien in das Repository hochladen (Dateien ersetzen),
@@ -37,7 +37,9 @@ Windows zeigt beim ersten Start evtl. "Der Computer wurde geschützt" (nicht sig
 - Zahnrad unten links: Look, Trennlinien, Schriftgröße, Aliase, 7TV-Paints, Layout, Version/Updates, Abmelden.
 - Einstellungen und Kanäle werden pro Twitch-Konto auf diesem Computer gespeichert.
 - Viele Kanäle: dezente Pfeile zum Durchschalten statt Scrollleiste.
-- Kanalliste und Mod-Leiste am Griff ⋮⋮ verschiebbar.
+- Kanalliste, Konto-Leiste und Mod-Leiste lassen sich einzeln am Griff ⋮⋮ an jeden Rand ziehen; Größe am Rand der Leiste ziehen (Doppelklick = zurücksetzen), Mod-Leiste am Griff ◢.
+- Kanäle in der Liste per Ziehen sortieren. "+" fügt einen Kanal hinzu, der Pfeil daneben lädt Emotes, Badges, Titel und die Chat-Verbindung des aktuellen Kanals neu.
+- Einstellungen: Hotkey zum Pausieren des Autoscrolls (solange gehalten), Keywords (gelb), Aliase (rot), eigene Usercard-Buttons (Timeouts/Bann mit Dauer und Grund).
 
 ## Entwickeln
     npm install

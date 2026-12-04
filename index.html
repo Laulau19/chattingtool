@@ -3,35 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.7tv.app https://static-cdn.jtvnw.net; connect-src wss://irc-ws.chat.twitch.tv https://api.twitch.tv https://id.twitch.tv https://7tv.io;">
-<title>Twitch Chat</title>
+<title>LauChat</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
-  <aside id="sidebar">
-    <div id="sideResizer" title="Ziehen zum Ändern der Größe (Doppelklick: zurücksetzen)"></div>
-    <div class="side-top">
-      <span class="app-title">Twitch Chat</span>
-    </div>
-    <div class="side-label" id="dockHandle" title="Ziehen, um die Kanalliste zu verschieben">⋮⋮ Kanäle</div>
-    <div id="chwrap">
-      <button type="button" class="chev prev" aria-label="Zurück" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-      <ul id="chlist"></ul>
-      <button type="button" class="chev next" aria-label="Weiter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-    </div>
-    <form id="addform" autocomplete="off">
-      <input id="addch" placeholder="Kanal hinzufügen" maxlength="25" spellcheck="false">
-    </form>
-    <div id="account">
-      <button id="setBtn" type="button" title="Einstellungen" aria-label="Einstellungen">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      </button>
-      <div class="acc-text"><div id="accName">Nicht angemeldet</div><div id="conn">Verbinde …</div></div>
-      <button id="accBtn" type="button">Anmelden</button>
-    </div>
-  </aside>
-
-  <main id="main">
+  <div id="regTop" class="reg"></div>
+  <div id="midrow">
+    <div id="regLeft" class="reg"></div>
+    <main id="main">
     <header id="chhead">
       <div id="chname"></div>
       <div id="chinfo"></div>
@@ -42,18 +22,51 @@
         <button id="bEmote" type="button" title="Nur Emotes">Emotes</button>
         <button id="bFollow" type="button" title="Nur Follower">Follower</button>
         <button id="bClear" type="button" title="Chat leeren">Leeren</button>
+        <span class="scalegrip" id="modScale" title="Ziehen zum Skalieren (Doppelklick: zurücksetzen)">◢</span>
       </div>
     </header>
     <div id="stage">
-      <div id="empty"><div><strong>Noch kein Kanal</strong><br>Gib links einen Kanalnamen ein und drücke Enter.</div></div>
+      <div id="empty"><div><strong>Noch kein Kanal</strong><br>Füge einen Kanal in der Kanalliste hinzu und drücke Enter.</div></div>
       <button id="jump" type="button" hidden>Neue Nachrichten</button>
+      <div id="pausePill" hidden>⏸ Autoscroll pausiert</div>
     </div>
     <div id="composer">
       <div id="suggest" hidden></div>
       <div id="replybar" hidden><span id="replyText"></span><button type="button" id="replyCancel" title="Antwort abbrechen">×</button></div>
       <input id="input" placeholder="Nachricht senden" maxlength="500" autocomplete="off" spellcheck="false" disabled>
     </div>
-  </main>
+    </main>
+    <div id="regRight" class="reg"></div>
+  </div>
+  <div id="regBottom" class="reg"></div>
+</div>
+
+<div id="dockStore">
+  <section class="dock" id="dockChannels" data-dock="channels">
+    <div class="resizer" title="Ziehen zum Ändern der Größe (Doppelklick: zurücksetzen)"></div>
+    <div class="side-top"><span class="app-title">LauChat</span></div>
+    <div class="dock-handle" id="dockHandle" title="Ziehen, um die Kanalliste zu verschieben">⋮⋮ Kanäle</div>
+    <div id="chwrap">
+      <button type="button" class="chev prev" aria-label="Zurück" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <ul id="chlist"></ul>
+      <button type="button" class="chev next" aria-label="Weiter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <form id="addform" autocomplete="off">
+      <button id="addBtn" type="button" class="ibtn" title="Kanal hinzufügen" aria-label="Kanal hinzufügen">+</button>
+      <button id="reloadBtn" type="button" class="ibtn" title="Neu laden (Emotes, Badges, Titel, Chat-Verbindung)" aria-label="Neu laden"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+      <input id="addch" placeholder="Kanalname, Enter" maxlength="25" spellcheck="false" hidden>
+    </form>
+  </section>
+  <section class="dock" id="dockAccount" data-dock="account">
+    <div class="resizer" title="Ziehen zum Ändern der Größe (Doppelklick: zurücksetzen)"></div>
+    <span class="dock-grip" id="accGrip" title="Ziehen, um diese Leiste zu verschieben">⋮⋮</span>
+    <button id="setBtn" type="button" title="Einstellungen" aria-label="Einstellungen">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    <div class="acc-text"><div id="accName">Nicht angemeldet</div><div id="conn">Verbinde …</div></div>
+    <button id="accBtn" type="button">Anmelden</button>
+  </section>
+  <section class="dock" id="dockMod" data-dock="mod"></section>
 </div>
 
 <div id="winctl">
@@ -100,12 +113,39 @@
       <div id="aliasBox"><span id="aliasChips"></span><input id="aliasIn" placeholder="Alias eingeben und Enter drücken" maxlength="25" spellcheck="false"></div>
     </section>
     <section>
+      <label>Autoscroll pausieren</label>
+      <p>Solange du diese Taste gedrückt hältst, scrollt der Chat nicht weiter. Gut geeignet sind Strg, Alt oder Umschalt.</p>
+      <button type="button" id="pauseKeyBtn" class="plain">Nicht gesetzt</button>
+      <button type="button" id="pauseKeyClear" class="plain" hidden>Entfernen</button>
+    </section>
+    <section>
+      <label for="kwIn">Keywords</label>
+      <p>Nachrichten mit einem dieser Wörter oder Ausdrücke werden gelb hinterlegt (Groß-/Kleinschreibung egal, ganze Wörter).</p>
+      <div id="kwBox"><span id="kwChips"></span><input id="kwIn" placeholder="Keyword eingeben und Enter drücken" maxlength="40" spellcheck="false"></div>
+    </section>
+    <section>
+      <label>Usercard-Buttons</label>
+      <p>Eigene Schnellaktionen für die Usercard (Rechtsklick auf einen Namen). Sie erscheinen nur, wenn du im Kanal Mod bist.</p>
+      <div id="ucBtnList"></div>
+      <select id="ucType" aria-label="Art der Aktion">
+        <option value="timeout">Timeout</option>
+        <option value="ban">Bann</option>
+        <option value="unban">Entbannen</option>
+      </select>
+      <input id="ucDur" placeholder="Dauer, z. B. 30s, 10m, 1h, 2d, 2w" maxlength="8" spellcheck="false">
+      <input id="ucReason" placeholder="Grund (optional)" maxlength="100">
+      <input id="ucLabel" placeholder="Beschriftung (optional)" maxlength="24">
+      <div id="ucErr" hidden></div>
+      <button type="button" id="ucAdd" class="plain">Hinzufügen</button>
+      <button type="button" id="ucReset" class="plain">Standard wiederherstellen</button>
+    </section>
+    <section>
       <label>7TV</label>
       <label class="check"><input type="checkbox" id="paintsChk"> Namensfarben (Paints) anzeigen</label>
     </section>
     <section>
       <label>Layout</label>
-      <p>Kanalliste und Mod-Leiste lassen sich am Griff ⋮⋮ verschieben. Die Größe der Kanalliste änderst du am Rand.</p>
+      <p>Kanalliste, Konto-Leiste und Mod-Leiste lassen sich einzeln am Griff ⋮⋮ an jeden Rand ziehen. Die Größe änderst du am Rand der Leiste, bei der Mod-Leiste am Griff ◢.</p>
       <button type="button" id="dockReset" class="plain">Layout zurücksetzen</button>
     </section>
     <section>

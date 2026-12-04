@@ -332,3 +332,10 @@ body.dragging *{-webkit-app-region:no-drag!important}
 #dockAccount[data-edge="composer"] #setBtn{width:26px;height:26px}
 #dockAccount[data-edge="composer"] #accBtn{padding:2px 10px}
 #dockAccount[data-edge="composer"] .acc-text{display:flex;gap:10px;align-items:baseline;min-width:0}
+
+/* Emote-Vorschau beim Darüberfahren */
+#emotePop{position:fixed;z-index:45;width:150px;padding:10px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);text-align:center;pointer-events:none}
+#emotePop .ep-img{height:112px;display:grid;place-items:center}
+#emotePop img{max-width:128px;max-height:112px;object-fit:contain}
+#emotePop .ep-name{margin-top:6px;font-weight:600;font-size:13px;overflow-wrap:anywhere}
+#emotePop .ep-src{font-size:11px;color:var(--dim)}

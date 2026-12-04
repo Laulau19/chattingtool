@@ -20,7 +20,21 @@ const SCOPES = [
   'chat:read', 'chat:edit',
   'moderator:manage:banned_users',
   'moderator:manage:chat_messages',
-  'moderator:manage:chat_settings'
+  'moderator:manage:chat_settings',
+  'moderator:manage:warnings',
+  'moderator:manage:announcements',
+  'moderator:manage:shoutouts',
+  'moderator:manage:shield_mode',
+  'channel:manage:moderators',
+  'channel:manage:vips',
+  'moderator:read:moderators',
+  'moderator:read:vips',
+  'channel:manage:raids',
+  'channel:manage:broadcast',
+  'channel:edit:commercial',
+  'user:manage:chat_color',
+  'user:manage:whispers',
+  'user:manage:blocked_users'
 ].join(' ');
 
 let win;

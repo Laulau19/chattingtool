@@ -47,6 +47,12 @@ mit der du dich bisher angemeldet hast. Ohne Eintrag fragt LauChat wie bisher na
 - Beim Öffnen eines Kanals lädt LauChat die Nachrichten der letzten Stunde über den Dienst recent-messages.robotty.de (Drittanbieter, wie bei Chatterino).
 - Tab vervollständigt Emotes und @Namen direkt im Eingabefeld (Tab/Umschalt+Tab wechselt, Esc stellt das Getippte wieder her).
 - Sound bei Erwähnung (nur eigener Name, nicht bei Aliasen) in den Einstellungen, wenn LauChat nicht im Vordergrund ist oder die Erwähnung in einem anderen Kanal passiert.
+- Twitch-Befehle im Eingabefeld (/help zeigt alle): /ban /unban /timeout /untimeout /delete /clear /warn /mod /unmod
+  /vip /unvip /mods /vips /announce[blue|green|orange|purple] /shoutout /raid /unraid /marker /commercial /color /w
+  /block /unblock /shield /shieldoff /slow /subscribers /followers /emoteonly /uniquechat (+ jeweils ...off) und /me.
+  Nach einem Update mit neuen Berechtigungen einmal abmelden und neu anmelden.
+- Mit der Maus über ein Emote fahren: vergrößerte Vorschau mit Namen.
+- Shared Chat: Profilbild des Quell-Kanals vor jeder Nachricht (auch im eigenen Chat).
 - Rechtsklick auf Nachrichtentext: Nachricht oder Rohdaten kopieren (hilft bei der Fehlersuche).
 - Einstellungen: Hotkey zum Pausieren des Autoscrolls (solange gehalten), Keywords (gelb), Aliase (rot), eigene Usercard-Buttons (Timeouts/Bann mit Dauer und Grund).
 

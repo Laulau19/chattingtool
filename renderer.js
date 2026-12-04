@@ -123,6 +123,7 @@ async function validate() {
     const d = await r.json();
     S.user = { id: d.user_id, login: d.login };
     S.clientId = d.client_id;
+    S.scopes = d.scopes || [];
   } catch {
     S.token = null; S.user = null;
     api.setConfig({ token: null });
@@ -282,7 +283,9 @@ function paintSrcAvatar(img, u) {
 const INVIS = /[\u034F\u200B-\u200F\u2060\uFEFF\u{E0000}-\u{E007F}]/gu;
 function makeEmote(url, name, zw, alts) {
   const i = el('img', 'emote' + (zw ? ' zw' : ''));
-  i.src = url; i.alt = name; i.title = name; i.decoding = 'async';
+  i.src = url; i.alt = name; i.dataset.name = name; i.decoding = 'async';
+  if (/cdn\.7tv\.app/.test(url)) { i.dataset.prov = '7TV'; i.dataset.big = url.replace(/2x\.webp$/, '4x.webp'); }
+  else { i.dataset.prov = 'Twitch'; i.dataset.big = url.replace('/2.0', '/3.0'); }
   let n = 0;
   i.addEventListener('error', () => {
     const next = alts && alts[n++];
@@ -385,16 +388,18 @@ function addMessage(ch, m) {
   }
   row.append(el('span', 'time', fmtTime(m.ts)));
   if (m.first) row.append(el('span', 'firstTag', 'Erste Nachricht'));
-  const badgesStr = m.srcRoom && m.srcBadges != null ? m.srcBadges : m.badges;
+  const foreign = !!(m.srcRoom && m.srcRoom !== ch.id);
+  if (m.srcRoom) ch.shared = true;
+  const badgesStr = foreign && m.srcBadges != null ? m.srcBadges : m.badges;
   if (m.srcRoom) {
     const av = el('img', 'srcav'); av.alt = ''; av.dataset.room = m.srcRoom; av.hidden = true;
     const known = uCache.get(m.srcRoom);
     if (known) paintSrcAvatar(av, known); else loadSrcAvatar(m.srcRoom);
     row.append(av);
-    loadRoomBadges(m.srcRoom);
+    if (foreign) loadRoomBadges(m.srcRoom);
   }
   const bw = el('span', 'badges');
-  fillBadgeSpan(ch, bw, badgesStr, m.srcRoom);
+  fillBadgeSpan(ch, bw, badgesStr, foreign ? m.srcRoom : null);
   row.append(bw);
   const color = fixColor(m.color, m.login);
   const name = el('button', 'name', m.name);
@@ -409,7 +414,7 @@ function addMessage(ch, m) {
   if (action) body.style.color = color;
   body.append(buildContent(ch, text, emotesTag));
   row.append(body);
-  row._d = { text, emotes: emotesTag, badges: badgesStr, srcRoom: m.srcRoom || null };
+  row._d = { text, emotes: emotesTag, badges: badgesStr, srcRoom: foreign ? m.srcRoom : null };
   row._raw = m.raw || '';
   body.addEventListener('contextmenu', (e) => openMsgMenu(e, row, text));
   let mention = false;
@@ -441,9 +446,11 @@ const base = (ch) => {
   if (!ch.id) throw new Error('Kanal ist noch nicht verbunden');
   return { broadcaster_id: ch.id, moderator_id: S.user.id };
 };
+const humanError = (m) => (/Missing scope/i.test(m) ? 'Berechtigung fehlt. Bitte in den Einstellungen abmelden und neu anmelden.'
+  : /not one of the broadcaster's moderators|not a moderator/i.test(m) ? 'Du bist in diesem Kanal kein Moderator.' : m);
 const mod = {
   async run(ch, fn) {
-    try { await fn(); } catch (e) { addSystem(ch, 'Fehlgeschlagen: ' + e.message, 'err'); }
+    try { await fn(); } catch (e) { addSystem(ch, 'Fehlgeschlagen: ' + humanError(e.message), 'err'); }
   },
   timeout: (ch, uid, secs, reason) => mod.run(ch, () =>
     helix('POST', '/moderation/bans', base(ch), { data: { user_id: uid, duration: Math.min(secs, 1209600), reason: reason || '' } })),
@@ -460,32 +467,119 @@ const parseDur = (s) => {
   const m = /^(\d+)([smhdw]?)$/i.exec(s || '');
   return m ? Number(m[1]) * ({ s: 1, m: 60, h: 3600, d: 86400, w: 604800 }[(m[2] || 's').toLowerCase()]) : null;
 };
+const CMD_SCOPE = (() => {
+  const m = {};
+  const add = (names, scope) => names.split(' ').forEach((n) => { m[n] = [scope]; });
+  add('timeout ban unban', 'moderator:manage:banned_users');
+  add('delete clear', 'moderator:manage:chat_messages');
+  add('slow slowoff subscribers subscribersoff emoteonly emoteonlyoff followers followersoff uniquechat uniquechatoff', 'moderator:manage:chat_settings');
+  add('warn', 'moderator:manage:warnings');
+  add('announce announceblue announcegreen announceorange announcepurple', 'moderator:manage:announcements');
+  add('shoutout', 'moderator:manage:shoutouts');
+  add('shield shieldoff', 'moderator:manage:shield_mode');
+  add('mod unmod mods', 'channel:manage:moderators');
+  add('vip unvip vips', 'channel:manage:vips');
+  add('raid unraid', 'channel:manage:raids');
+  add('marker', 'channel:manage:broadcast');
+  add('commercial', 'channel:edit:commercial');
+  add('color', 'user:manage:chat_color');
+  add('w', 'user:manage:whispers');
+  add('block unblock', 'user:manage:blocked_users');
+  return m;
+})();
+const HELP_TEXT = 'Befehle: /ban /unban /timeout /untimeout /delete /clear /warn /mod /unmod /vip /unvip /mods /vips '
+  + '/announce (+blue|green|orange|purple) /shoutout /raid /unraid /marker /commercial /color /w /block /unblock '
+  + '/shield /shieldoff /slow /slowoff /subscribers /subscribersoff /followers /followersoff /emoteonly /emoteonlyoff '
+  + '/uniquechat /uniquechatoff /me /help';
 async function runCommand(ch, text) {
   const [cmd, ...a] = text.slice(1).trim().split(/\s+/);
-  const c = cmd.toLowerCase();
-  const target = async () => {
-    const l = (a[0] || '').replace(/^@/, '').toLowerCase();
-    if (!l) throw new Error('Benutzername fehlt');
+  const ALIAS = { subs: 'subscribers', subsoff: 'subscribersoff', untimeout: 'unban', whisper: 'w', commands: 'help' };
+  const c0 = cmd.toLowerCase(), c = ALIAS[c0] || c0;
+  if (c === 'help') { addSystem(ch, HELP_TEXT); return; }
+  const need = CMD_SCOPE[c];
+  if (need && S.scopes && S.scopes.length) {
+    const miss = need.filter((x) => !S.scopes.includes(x));
+    if (miss.length) { addSystem(ch, `Für /${c} fehlt die Berechtigung „${miss.join(', ')}“. Bitte in den Einstellungen abmelden und neu anmelden.`, 'err'); return; }
+  }
+  const info = (t) => addSystem(ch, t);
+  const lookup = async (i = 0) => {
+    const l = (a[i] || '').replace(/^@/, '').toLowerCase();
+    if (!l) throw new Error('Benutzername fehlt (/' + c + ' <name>)');
     const j = await helix('GET', '/users', { login: l });
-    if (!j.data[0]) throw new Error('Benutzer nicht gefunden');
-    return j.data[0].id;
+    if (!j.data[0]) throw new Error('Benutzer „' + l + '“ nicht gefunden');
+    return j.data[0];
   };
+  const owner = () => { if (!S.user || S.user.id !== ch.id) throw new Error('Das kann nur der Streamer dieses Kanals.'); };
+  const settings = (patch) => helix('PATCH', '/chat/settings', base(ch), patch);
   await mod.run(ch, async () => {
     switch (c) {
-      case 'timeout': await mod.timeout(ch, await target(), parseDur(a[1]) || 600, a.slice(2).join(' ')); break;
-      case 'ban': await mod.ban(ch, await target(), a.slice(1).join(' ')); break;
-      case 'unban': case 'untimeout': await mod.unban(ch, await target()); break;
-      case 'delete': if (!a[0]) throw new Error('Nachrichten-ID fehlt'); await mod.del(ch, a[0]); break;
-      case 'clear': await mod.del(ch); break;
-      case 'slow': await mod.settings(ch, { slow_mode: true, slow_mode_wait_time: Math.min(Math.max(Number(a[0]) || 30, 3), 120) }); break;
-      case 'slowoff': await mod.settings(ch, { slow_mode: false }); break;
-      case 'subs': await mod.settings(ch, { subscriber_mode: true }); break;
-      case 'subsoff': await mod.settings(ch, { subscriber_mode: false }); break;
-      case 'emoteonly': await mod.settings(ch, { emote_mode: true }); break;
-      case 'emoteonlyoff': await mod.settings(ch, { emote_mode: false }); break;
-      case 'followers': await mod.settings(ch, { follower_mode: true, follower_mode_duration: parseDur(a[0] || '0m') ? Math.floor(parseDur(a[0]) / 60) : 0 }); break;
-      case 'followersoff': await mod.settings(ch, { follower_mode: false }); break;
-      default: throw new Error('Unbekannter Befehl /' + c);
+      case 'timeout': {
+        const u = await lookup();
+        await helix('POST', '/moderation/bans', base(ch), { data: { user_id: u.id, duration: Math.min(parseDur(a[1]) || 600, 1209600), reason: a.slice(2).join(' ') } });
+        break;
+      }
+      case 'ban': { const u = await lookup(); await helix('POST', '/moderation/bans', base(ch), { data: { user_id: u.id, reason: a.slice(1).join(' ') } }); break; }
+      case 'unban': { const u = await lookup(); await helix('DELETE', '/moderation/bans', { ...base(ch), user_id: u.id }); info(u.display_name + ' wurde entbannt.'); break; }
+      case 'delete': if (!a[0]) throw new Error('Nachrichten-ID fehlt (/delete <id>)'); await helix('DELETE', '/moderation/chat', { ...base(ch), message_id: a[0] }); break;
+      case 'clear': await helix('DELETE', '/moderation/chat', base(ch)); break;
+      case 'slow': await settings({ slow_mode: true, slow_mode_wait_time: Math.min(Math.max(Number(a[0]) || 30, 3), 120) }); break;
+      case 'slowoff': await settings({ slow_mode: false }); break;
+      case 'subscribers': await settings({ subscriber_mode: true }); break;
+      case 'subscribersoff': await settings({ subscriber_mode: false }); break;
+      case 'emoteonly': await settings({ emote_mode: true }); break;
+      case 'emoteonlyoff': await settings({ emote_mode: false }); break;
+      case 'followers': await settings({ follower_mode: true, follower_mode_duration: parseDur(a[0] || '0m') ? Math.min(Math.floor(parseDur(a[0]) / 60), 129600) : 0 }); break;
+      case 'followersoff': await settings({ follower_mode: false }); break;
+      case 'uniquechat': await settings({ unique_chat_mode: true }); break;
+      case 'uniquechatoff': await settings({ unique_chat_mode: false }); break;
+      case 'warn': {
+        const u = await lookup();
+        if (!a[1]) throw new Error('Ein Grund ist nötig: /warn <name> <grund>');
+        await helix('POST', '/moderation/warnings', base(ch), { data: { user_id: u.id, reason: a.slice(1).join(' ').slice(0, 500) } });
+        info(u.display_name + ' wurde verwarnt.');
+        break;
+      }
+      case 'mod': { owner(); const u = await lookup(); await helix('POST', '/moderation/moderators', { broadcaster_id: ch.id, user_id: u.id }); info(u.display_name + ' ist jetzt Moderator.'); break; }
+      case 'unmod': { owner(); const u = await lookup(); await helix('DELETE', '/moderation/moderators', { broadcaster_id: ch.id, user_id: u.id }); info(u.display_name + ' ist kein Moderator mehr.'); break; }
+      case 'vip': { owner(); const u = await lookup(); await helix('POST', '/channels/vips', { broadcaster_id: ch.id, user_id: u.id }); info(u.display_name + ' ist jetzt VIP.'); break; }
+      case 'unvip': { owner(); const u = await lookup(); await helix('DELETE', '/channels/vips', { broadcaster_id: ch.id, user_id: u.id }); info(u.display_name + ' ist kein VIP mehr.'); break; }
+      case 'mods': { const j = await helix('GET', '/moderation/moderators', { broadcaster_id: ch.id, first: 100 }); info('Moderatoren: ' + (j.data.map((x) => x.user_name).join(', ') || 'keine')); break; }
+      case 'vips': { const j = await helix('GET', '/channels/vips', { broadcaster_id: ch.id, first: 100 }); info('VIPs: ' + (j.data.map((x) => x.user_name).join(', ') || 'keine')); break; }
+      case 'announce': case 'announceblue': case 'announcegreen': case 'announceorange': case 'announcepurple': {
+        if (!a.length) throw new Error('Text fehlt (/' + c + ' <text>)');
+        await helix('POST', '/chat/announcements', base(ch), { message: a.join(' ').slice(0, 500), color: c === 'announce' ? 'primary' : c.slice(8) });
+        break;
+      }
+      case 'shoutout': { const u = await lookup(); await helix('POST', '/chat/shoutouts', { from_broadcaster_id: ch.id, to_broadcaster_id: u.id, moderator_id: S.user.id }); info('Shoutout für ' + u.display_name + ' gesendet.'); break; }
+      case 'raid': { owner(); const u = await lookup(); await helix('POST', '/raids', { from_broadcaster_id: ch.id, to_broadcaster_id: u.id }); info('Raid auf ' + u.display_name + ' gestartet.'); break; }
+      case 'unraid': owner(); await helix('DELETE', '/raids', { broadcaster_id: ch.id }); info('Raid abgebrochen.'); break;
+      case 'marker': await helix('POST', '/streams/markers', null, { user_id: ch.id, description: a.join(' ').slice(0, 140) }); info('Marker gesetzt.'); break;
+      case 'commercial': {
+        owner();
+        const len = [30, 60, 90, 120, 150, 180].includes(Number(a[0])) ? Number(a[0]) : 30;
+        await helix('POST', '/channels/commercial', null, { broadcaster_id: ch.id, length: len });
+        info('Werbung für ' + len + ' Sekunden gestartet.');
+        break;
+      }
+      case 'color': {
+        if (!a[0]) throw new Error('Farbe fehlt (/color <name oder #hex>)');
+        const col = /^#?[0-9a-f]{6}$/i.test(a[0]) ? '#' + a[0].replace('#', '') : a[0].replace(/([a-z])([A-Z])/g, '$1_$2').replace(/[\s-]+/g, '_').toLowerCase();
+        await helix('PUT', '/chat/color', { user_id: S.user.id, color: col });
+        info('Namensfarbe geändert.');
+        break;
+      }
+      case 'w': {
+        const u = await lookup();
+        if (!a[1]) throw new Error('Nachricht fehlt (/w <name> <text>)');
+        await helix('POST', '/whispers', { from_user_id: S.user.id, to_user_id: u.id }, { message: a.slice(1).join(' ') });
+        info('Flüsternachricht an ' + u.display_name + ' gesendet.');
+        break;
+      }
+      case 'block': { const u = await lookup(); await helix('PUT', '/users/blocks', { target_user_id: u.id }); info(u.display_name + ' wurde blockiert.'); break; }
+      case 'unblock': { const u = await lookup(); await helix('DELETE', '/users/blocks', { target_user_id: u.id }); info(u.display_name + ' wurde entblockt.'); break; }
+      case 'shield': await helix('PUT', '/moderation/shield_mode', base(ch), { is_active: true }); info('Schutzmodus eingeschaltet.'); break;
+      case 'shieldoff': await helix('PUT', '/moderation/shield_mode', base(ch), { is_active: false }); info('Schutzmodus ausgeschaltet.'); break;
+      default: throw new Error('Unbekannter Befehl /' + c0 + '. Mit /help siehst du alle Befehle.');
     }
   });
 }
@@ -515,7 +609,7 @@ function msgFromIrc(m, loginOverride) {
   return {
     id: t.id, uid: t['user-id'], login, name: t['display-name'] || login, raw: m.raw,
     color: t.color, text: m.trailing || '', emotes: t.emotes, badges: t.badges,
-    srcRoom: t['source-room-id'] && t['source-room-id'] !== t['room-id'] ? t['source-room-id'] : null,
+    srcRoom: t['source-room-id'] || null,
     srcBadges: t['source-badges'],
     ts: Number(t['tmi-sent-ts']) || Date.now(), first: t['first-msg'] === '1',
     reply: t['reply-parent-msg-id'] ? {
@@ -805,7 +899,7 @@ async function send() {
   if (rt && !new RegExp('^@' + esc(rt.login) + '(?![\\w])', 'i').test(body)) body = '@' + rt.login + ' ' + body;
   S.ws.send((rt ? `@reply-parent-msg-id=${rt.id} ` : '') + `PRIVMSG #${ch.name} :${body}`);
   addMessage(ch, {
-    login: S.user.login, name: S.user.login, color: ch.me.color, badges: ch.me.badges, text: body, ts: Date.now(), self: true,
+    login: S.user.login, name: S.user.login, color: ch.me.color, badges: ch.me.badges, text: body, ts: Date.now(), self: true, srcRoom: ch.shared ? ch.id : null,
     reply: rt ? { id: rt.id, login: rt.login, name: rt.name, body: rt.text } : null
   });
   ch.replyTo = null;
@@ -813,7 +907,29 @@ async function send() {
 }
 
 /* ---------- Wire up UI ---------- */
+function bindEmotePop() {
+  const pop = $('#emotePop'), big = pop.querySelector('img');
+  const hide = () => { pop.hidden = true; };
+  document.addEventListener('mouseover', (e) => {
+    const img = e.target.closest && e.target.closest('img.emote');
+    if (!img) return;
+    big.onerror = () => { big.onerror = null; big.src = img.src; };
+    big.src = img.dataset.big || img.src;
+    pop.querySelector('.ep-name').textContent = img.dataset.name || img.alt || '';
+    pop.querySelector('.ep-src').textContent = img.dataset.prov ? img.dataset.prov + '-Emote' : '';
+    pop.hidden = false;
+    const r = img.getBoundingClientRect(), w = pop.offsetWidth || 150, h = pop.offsetHeight || 160;
+    let top = r.top - h - 8;
+    if (top < 8) top = r.bottom + 8;
+    pop.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + 'px';
+    pop.style.top = Math.max(8, Math.min(top, innerHeight - h - 8)) + 'px';
+  });
+  document.addEventListener('mouseout', (e) => { if (e.target.closest && e.target.closest('img.emote')) hide(); });
+  document.addEventListener('scroll', hide, true);
+  window.addEventListener('blur', hide);
+}
 function bindUI() {
+  bindEmotePop();
   $('#wMin').onclick = () => api.minimize();
   $('#wMax').onclick = () => api.maximize();
   api.onMaxState((v) => $('#winctl').classList.toggle('max', v));

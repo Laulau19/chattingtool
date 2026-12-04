@@ -389,7 +389,7 @@ function addMessage(ch, m) {
   row.append(el('span', 'time', fmtTime(m.ts)));
   if (m.first) row.append(el('span', 'firstTag', 'Erste Nachricht'));
   const foreign = !!(m.srcRoom && m.srcRoom !== ch.id);
-  if (m.srcRoom) ch.shared = true;
+  if (m.srcRoom && !m.hist) ch.sharedUntil = Date.now() + (ch.sharedApi === undefined ? 300000 : 90000);
   const badgesStr = foreign && m.srcBadges != null ? m.srcBadges : m.badges;
   if (m.srcRoom) {
     const av = el('img', 'srcav'); av.alt = ''; av.dataset.room = m.srcRoom; av.hidden = true;
@@ -899,7 +899,7 @@ async function send() {
   if (rt && !new RegExp('^@' + esc(rt.login) + '(?![\\w])', 'i').test(body)) body = '@' + rt.login + ' ' + body;
   S.ws.send((rt ? `@reply-parent-msg-id=${rt.id} ` : '') + `PRIVMSG #${ch.name} :${body}`);
   addMessage(ch, {
-    login: S.user.login, name: S.user.login, color: ch.me.color, badges: ch.me.badges, text: body, ts: Date.now(), self: true, srcRoom: ch.shared ? ch.id : null,
+    login: S.user.login, name: S.user.login, color: ch.me.color, badges: ch.me.badges, text: body, ts: Date.now(), self: true, srcRoom: isShared(ch) ? ch.id : null,
     reply: rt ? { id: rt.id, login: rt.login, name: rt.name, body: rt.text } : null
   });
   ch.replyTo = null;
@@ -1250,12 +1250,18 @@ function startReorder(e, li) {
 }
 
 /* ---------- Kanal-Titel / Live-Status ---------- */
+function isShared(ch) {
+  if (ch.sharedApi === true) return true;
+  return Date.now() < (ch.sharedUntil || 0);
+}
 async function refreshInfo(ch) {
   if (!S.user || !ch.id) return;
-  const [c, st] = await Promise.allSettled([
+  const [c, st, sh] = await Promise.allSettled([
     helix('GET', '/channels', { broadcaster_id: ch.id }),
-    helix('GET', '/streams', { user_id: ch.id })
+    helix('GET', '/streams', { user_id: ch.id }),
+    helix('GET', '/shared_chat/session', { broadcaster_id: ch.id })
   ]);
+  if (sh.status === 'fulfilled') ch.sharedApi = !!(sh.value && sh.value.data && sh.value.data.length);
   const prev = ch.info || {};
   const ci = c.status === 'fulfilled' ? (c.value.data[0] || {}) : null;
   const known = st.status === 'fulfilled';

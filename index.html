@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.7tv.app https://static-cdn.jtvnw.net; connect-src wss://irc-ws.chat.twitch.tv https://api.twitch.tv https://id.twitch.tv https://7tv.io;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.7tv.app https://static-cdn.jtvnw.net; connect-src wss://irc-ws.chat.twitch.tv https://api.twitch.tv https://id.twitch.tv https://7tv.io https://recent-messages.robotty.de;">
 <title>LauChat</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -138,6 +138,14 @@
       <div id="ucErr" hidden></div>
       <button type="button" id="ucAdd" class="plain">Hinzufügen</button>
       <button type="button" id="ucReset" class="plain">Standard wiederherstellen</button>
+    </section>
+    <section>
+      <label>Sound bei Erwähnung</label>
+      <label class="check"><input type="checkbox" id="soundChk"> Ton abspielen, wenn dein Name erwähnt wird</label>
+      <p>Gilt nur für deinen eigenen Namen, nicht für Aliase, und nur wenn LauChat nicht im Vordergrund ist oder die Erwähnung in einem anderen Kanal passiert.</p>
+      <label for="soundVol">Lautstärke <output id="soundOut"></output></label>
+      <input type="range" id="soundVol" min="0" max="100" step="5">
+      <button type="button" id="soundTest" class="plain">Ton testen</button>
     </section>
     <section>
       <label>7TV</label>

@@ -39,6 +39,9 @@ Windows zeigt beim ersten Start evtl. "Der Computer wurde geschützt" (nicht sig
 - Viele Kanäle: dezente Pfeile zum Durchschalten statt Scrollleiste.
 - Kanalliste, Konto-Leiste und Mod-Leiste lassen sich einzeln am Griff ⋮⋮ an jeden Rand ziehen; Größe am Rand der Leiste ziehen (Doppelklick = zurücksetzen), Mod-Leiste am Griff ◢.
 - Kanäle in der Liste per Ziehen sortieren. "+" fügt einen Kanal hinzu, der Pfeil daneben lädt Emotes, Badges, Titel und die Chat-Verbindung des aktuellen Kanals neu.
+- Beim Öffnen eines Kanals lädt LauChat die Nachrichten der letzten Stunde über den Dienst recent-messages.robotty.de (Drittanbieter, wie bei Chatterino).
+- Tab vervollständigt Emotes und @Namen direkt im Eingabefeld (Tab/Umschalt+Tab wechselt, Esc stellt das Getippte wieder her).
+- Sound bei Erwähnung (nur eigener Name, nicht bei Aliasen) in den Einstellungen, wenn LauChat nicht im Vordergrund ist oder die Erwähnung in einem anderen Kanal passiert.
 - Einstellungen: Hotkey zum Pausieren des Autoscrolls (solange gehalten), Keywords (gelb), Aliase (rot), eigene Usercard-Buttons (Timeouts/Bann mit Dauer und Grund).
 
 ## Entwickeln

@@ -74,6 +74,8 @@ function cleanPrefs(p) {
         label: typeof b.label === 'string' ? b.label.slice(0, 24) : ''
       }));
   }
+  if (typeof p.mentionSound === 'boolean') o.mentionSound = p.mentionSound;
+  if (Number.isFinite(p.soundVolume)) o.soundVolume = Math.min(100, Math.max(0, Math.round(p.soundVolume)));
   if (typeof p.paints === 'boolean') o.paints = p.paints;
   if (typeof p.dividers === 'boolean') o.dividers = p.dividers;
   if (['left', 'right', 'top', 'bottom'].includes(p.dockChannels)) o.dockChannels = p.dockChannels;

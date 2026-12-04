@@ -307,3 +307,9 @@ body.dragging *{-webkit-app-region:no-drag!important}
 .ucItem button.del:hover{color:var(--red)}
 .ucItem button:disabled{opacity:.3;pointer-events:none}
 #ucErr{color:var(--red);font-size:12.5px;margin:6px 0 0}
+
+/* Nachrichtenfeld: 20 % niedriger, 40 % so breit */
+#input{height:32px}
+#input,#replybar{width:max(40%,260px);max-width:100%}
+#suggest{right:auto;width:max(40%,260px);max-width:calc(100% - 32px);bottom:54px}
+.msg.hist{opacity:.82}

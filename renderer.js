@@ -78,6 +78,11 @@ function parse(line) {
   const t = rest.indexOf(' :');
   if (t !== -1) { trailing = rest.slice(t + 2); rest = rest.slice(0, t); }
   const parts = rest.split(' ');
+  // Der Verlaufsdienst lässt den Doppelpunkt vor Ein-Wort-Nachrichten weg ("PRIVMSG #kanal PUNCHOUT")
+  if (trailing === null && parts.length > 2 && ['PRIVMSG', 'NOTICE', 'USERNOTICE', 'CLEARMSG', 'CLEARCHAT'].includes(parts[0])) {
+    trailing = parts.slice(2).join(' ');
+    parts.length = 2;
+  }
   return { tags, prefix, cmd: parts[0], params: parts.slice(1), trailing, raw: line };
 }
 
@@ -274,7 +279,7 @@ function paintSrcAvatar(img, u) {
 }
 
 /* ---------- Message rendering ---------- */
-const INVIS = /[\u200B-\u200F\u2060\uFEFF\u{E0000}-\u{E007F}]/gu;
+const INVIS = /[\u034F\u200B-\u200F\u2060\uFEFF\u{E0000}-\u{E007F}]/gu;
 function makeEmote(url, name, zw, alts) {
   const i = el('img', 'emote' + (zw ? ' zw' : ''));
   i.src = url; i.alt = name; i.title = name; i.decoding = 'async';

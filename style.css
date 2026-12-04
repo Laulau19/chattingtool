@@ -321,3 +321,14 @@ body.dragging *{-webkit-app-region:no-drag!important}
 /* Shared Chat: Profilbild des Quell-Kanals */
 .srcav{width:1.35em;height:1.35em;border-radius:50%;vertical-align:-.3em;margin-right:5px;object-fit:cover;background:var(--bg2)}
 #chinfo .viewers{font-variant-numeric:tabular-nums;color:var(--text);font-weight:600}
+
+/* Eingabebereich 20 % niedriger, Konto-Leiste in der Eingabezeile ganz rechts */
+#composer{padding:8px 16px}
+#suggest{bottom:calc(8px + var(--ih) + 6px)}
+#inputRow{display:flex;align-items:center;gap:12px;min-width:0}
+#input{flex:none}
+#dockAccount[data-edge="composer"]{background:none;border:0;padding:0;margin-left:auto;overflow:hidden;flex:0 1 auto;min-width:0;gap:8px}
+#dockAccount[data-edge="composer"]>.resizer{display:none}
+#dockAccount[data-edge="composer"] #setBtn{width:26px;height:26px}
+#dockAccount[data-edge="composer"] #accBtn{padding:2px 10px}
+#dockAccount[data-edge="composer"] .acc-text{display:flex;gap:10px;align-items:baseline;min-width:0}

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, safeStorage, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage, nativeTheme, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -36,7 +36,7 @@ function cleanDocks(d) {
     const s = d[name];
     if (!s || typeof s !== 'object') continue;
     const o = {};
-    if (['left', 'right', 'top', 'bottom'].includes(s.edge)) o.edge = s.edge;
+    if (['left', 'right', 'top', 'bottom'].includes(s.edge) || (name === 'account' && s.edge === 'composer')) o.edge = s.edge;
     const w = num(s.w, 90, 420), h = num(s.h, 30, 160);
     if (w !== undefined) o.w = w;
     if (h !== undefined) o.h = h;
@@ -63,6 +63,7 @@ function cleanPrefs(p) {
   }
   if (Number.isFinite(p.dockW)) o.dockW = Math.min(420, Math.max(110, Math.round(p.dockW)));
   if (Number.isFinite(p.dockH)) o.dockH = Math.min(160, Math.max(34, Math.round(p.dockH)));
+  if (Number.isFinite(p.layoutV)) o.layoutV = Math.min(99, Math.max(1, Math.round(p.layoutV)));
   const dk = cleanDocks(p.docks);
   if (dk) o.docks = dk;
   const uniq = (arr, max, len) => [...new Set(arr.filter((x) => typeof x === 'string').map((x) => x.trim().toLowerCase().slice(0, len)).filter(Boolean))].slice(0, max);
@@ -177,6 +178,7 @@ ipcMain.handle('auth:login', (_e, clientId) => new Promise((resolve) => {
   w.loadURL(url);
 }));
 
+ipcMain.handle('clipboard:write', (_e, t) => { clipboard.writeText(String(t).slice(0, 20000)); });
 ipcMain.handle('open:external', (_e, url) => openExternal(String(url)));
 ipcMain.handle('win:is-max', (e) => { const w = BrowserWindow.fromWebContents(e.sender); return w ? w.isMaximized() : false; });
 ipcMain.on('win:min', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());

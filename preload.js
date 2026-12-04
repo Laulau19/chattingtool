@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('api', {
   getConfig: () => ipcRenderer.invoke('cfg:get'),
   setConfig: (patch) => ipcRenderer.invoke('cfg:set', patch),
   login: (clientId) => ipcRenderer.invoke('auth:login', clientId),
+  copy: (text) => ipcRenderer.invoke('clipboard:write', text),
   openExternal: (url) => ipcRenderer.invoke('open:external', url),
   getUpdate: () => ipcRenderer.invoke('update:get'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),

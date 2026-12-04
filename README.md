@@ -47,6 +47,7 @@ mit der du dich bisher angemeldet hast. Ohne Eintrag fragt LauChat wie bisher na
 - Beim Öffnen eines Kanals lädt LauChat die Nachrichten der letzten Stunde über den Dienst recent-messages.robotty.de (Drittanbieter, wie bei Chatterino).
 - Tab vervollständigt Emotes und @Namen direkt im Eingabefeld (Tab/Umschalt+Tab wechselt, Esc stellt das Getippte wieder her).
 - Sound bei Erwähnung (nur eigener Name, nicht bei Aliasen) in den Einstellungen, wenn LauChat nicht im Vordergrund ist oder die Erwähnung in einem anderen Kanal passiert.
+- Rechtsklick auf Nachrichtentext: Nachricht oder Rohdaten kopieren (hilft bei der Fehlersuche).
 - Einstellungen: Hotkey zum Pausieren des Autoscrolls (solange gehalten), Keywords (gelb), Aliase (rot), eigene Usercard-Buttons (Timeouts/Bann mit Dauer und Grund).
 
 ## Entwickeln

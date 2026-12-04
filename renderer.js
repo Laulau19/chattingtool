@@ -12,7 +12,7 @@ const defButtons = () => [60, 600, 3600, 86400].map((secs) => ({ type: 'timeout'
   .concat([{ type: 'ban', reason: '', label: '' }, { type: 'unban', reason: '', label: '' }]);
 const defDocks = () => ({
   channels: { edge: 'left', w: 230, h: 50 },
-  account: { edge: 'bottom', w: 230, h: 38 },
+  account: { edge: 'composer', w: 230, h: 38 },
   mod: { edge: 'head', scale: 1 }
 });
 const DOCK_LIM = { channels: { w: [110, 420], h: [34, 160] }, account: { w: [90, 320], h: [30, 80] } };
@@ -31,7 +31,7 @@ function normPrefs(p) {
   }
   for (const name of ['channels', 'account']) {
     const x = src[name] || {};
-    if (EDGES.includes(x.edge)) d[name].edge = x.edge;
+    if (EDGES.includes(x.edge) || (name === 'account' && x.edge === 'composer')) d[name].edge = x.edge;
     for (const k of ['w', 'h']) if (Number.isFinite(x[k])) d[name][k] = clampN(x[k], ...DOCK_LIM[name][k]);
   }
   const m = src.mod || {};
@@ -40,6 +40,8 @@ function normPrefs(p) {
   out.keywords = Array.isArray(p.keywords) ? p.keywords.slice() : [];
   out.usercardButtons = Array.isArray(p.usercardButtons) ? p.usercardButtons.map((b) => ({ ...b })) : defButtons();
   out.pauseKey = p.pauseKey && p.pauseKey.code ? p.pauseKey : null;
+  if ((Number(p.layoutV) || 1) < 2 && d.account.edge === 'bottom') d.account.edge = 'composer';
+  out.layoutV = 2;
   out.docks = d;
   return out;
 }
@@ -76,7 +78,7 @@ function parse(line) {
   const t = rest.indexOf(' :');
   if (t !== -1) { trailing = rest.slice(t + 2); rest = rest.slice(0, t); }
   const parts = rest.split(' ');
-  return { tags, prefix, cmd: parts[0], params: parts.slice(1), trailing };
+  return { tags, prefix, cmd: parts[0], params: parts.slice(1), trailing, raw: line };
 }
 
 /* ---------- Helpers ---------- */
@@ -272,10 +274,28 @@ function paintSrcAvatar(img, u) {
 }
 
 /* ---------- Message rendering ---------- */
-function makeEmote(url, name, zw) {
+const INVIS = /[\u200B-\u200F\u2060\uFEFF\u{E0000}-\u{E007F}]/gu;
+function makeEmote(url, name, zw, alts) {
   const i = el('img', 'emote' + (zw ? ' zw' : ''));
   i.src = url; i.alt = name; i.title = name; i.decoding = 'async';
+  let n = 0;
+  i.addEventListener('error', () => {
+    const next = alts && alts[n++];
+    if (next) i.src = next; else i.replaceWith(document.createTextNode(name));
+  });
   return i;
+}
+const tvAlts = (u) => [u.replace(/2x\.webp$/, '1x.webp'), u.replace(/2x\.webp$/, '2x.png'), u.replace(/2x\.webp$/, '1x.png')];
+const twAlts = (id) => ['light/2.0', 'dark/1.0', 'light/1.0'].map((p) => `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(id)}/default/${p}`);
+function shiftEmotes(tag, n) {
+  const out = [];
+  for (const part of tag.split('/')) {
+    const [id, pos] = part.split(':');
+    if (!pos) continue;
+    const rs = pos.split(',').map((r) => r.split('-').map(Number)).map(([a, b]) => [a - n, b - n]).filter(([a]) => a >= 0);
+    if (rs.length) out.push(id + ':' + rs.map(([a, b]) => a + '-' + b).join(','));
+  }
+  return out.join('/');
 }
 function buildContent(ch, text, emotesTag) {
   const chars = Array.from(text), ranges = [], frag = document.createDocumentFragment();
@@ -283,25 +303,27 @@ function buildContent(ch, text, emotesTag) {
     for (const part of emotesTag.split('/')) {
       const [id, pos] = part.split(':');
       if (!pos) continue;
-      for (const r of pos.split(',')) { const [a, b] = r.split('-').map(Number); ranges.push({ a, b, id }); }
+      for (const r of pos.split(',')) { const [a, b] = r.split('-').map(Number); if (Number.isFinite(a) && Number.isFinite(b)) ranges.push({ a, b, id }); }
     }
     ranges.sort((x, y) => x.a - y.a);
   }
   const pushText = (s) => s.split(/(\s+)/).forEach((w) => {
     if (!w) return;
-    const e = ch.emotes.get(w) || S.globalEmotes.get(w);
-    if (e) frag.append(makeEmote(e.url, e.name, e.zw));
-    else if (/^https?:\/\/\S+$/i.test(w)) {
-      const a = el('a', null, w); a.href = w;
-      a.addEventListener('click', (ev) => { ev.preventDefault(); api.openExternal(w); });
+    const clean = w.replace(INVIS, '');
+    if (!clean) return;
+    const e = ch.emotes.get(clean) || S.globalEmotes.get(clean);
+    if (e) frag.append(makeEmote(e.url, e.name, e.zw, tvAlts(e.url)));
+    else if (/^https?:\/\/\S+$/i.test(clean)) {
+      const a = el('a', null, clean); a.href = clean;
+      a.addEventListener('click', (ev) => { ev.preventDefault(); api.openExternal(clean); });
       frag.append(a);
-    } else frag.append(document.createTextNode(w));
+    } else frag.append(document.createTextNode(clean === w ? w : clean));
   });
   let i = 0;
   for (const r of ranges) {
-    if (r.a < i) continue;
+    if (r.a < i || r.a >= chars.length) continue;
     if (r.a > i) pushText(chars.slice(i, r.a).join(''));
-    frag.append(makeEmote(`https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(r.id)}/default/dark/2.0`, chars.slice(r.a, r.b + 1).join(''), false));
+    frag.append(makeEmote(`https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(r.id)}/default/dark/2.0`, chars.slice(r.a, r.b + 1).join(''), false, twAlts(r.id)));
     i = r.b + 1;
   }
   if (i < chars.length) pushText(chars.slice(i).join(''));
@@ -338,9 +360,13 @@ function renderReplyBar() {
 function addMessage(ch, m) {
   let text = m.text, action = false;
   if (text.startsWith('\x01ACTION ')) { action = true; text = text.slice(8).replace(/\x01$/, ''); }
+  let emotesTag = m.emotes;
   if (m.reply && m.reply.login) {
     const names = [m.reply.login, m.reply.name || m.reply.login].map(esc).join('|');
+    const before = Array.from(text).length;
     text = text.replace(new RegExp('^@(?:' + names + ')\\s+', 'i'), '');
+    const shift = before - Array.from(text).length;
+    if (shift && emotesTag) emotesTag = shiftEmotes(emotesTag, shift);
   }
   const row = el('div', 'msg' + (action ? ' action' : '') + (m.first ? ' first' : ''));
   if (m.id) row.dataset.id = m.id;
@@ -376,9 +402,11 @@ function addMessage(ch, m) {
   row.append(document.createTextNode(action ? ' ' : ': '));
   const body = el('span', 'body');
   if (action) body.style.color = color;
-  body.append(buildContent(ch, text, m.emotes));
+  body.append(buildContent(ch, text, emotesTag));
   row.append(body);
-  row._d = { text, emotes: m.emotes, badges: badgesStr, srcRoom: m.srcRoom || null };
+  row._d = { text, emotes: emotesTag, badges: badgesStr, srcRoom: m.srcRoom || null };
+  row._raw = m.raw || '';
+  body.addEventListener('contextmenu', (e) => openMsgMenu(e, row, text));
   let mention = false;
   const replyToMe = !!(m.reply && m.reply.login && S.user && m.reply.login.toLowerCase() === S.user.login.toLowerCase());
   if (!m.self && ((S.mentionRe && S.mentionRe.test(text)) || replyToMe)) { row.classList.add('mention'); mention = true; }
@@ -480,7 +508,7 @@ function connect() {
 function msgFromIrc(m, loginOverride) {
   const t = m.tags, login = loginOverride || m.prefix.split('!')[0];
   return {
-    id: t.id, uid: t['user-id'], login, name: t['display-name'] || login,
+    id: t.id, uid: t['user-id'], login, name: t['display-name'] || login, raw: m.raw,
     color: t.color, text: m.trailing || '', emotes: t.emotes, badges: t.badges,
     srcRoom: t['source-room-id'] && t['source-room-id'] !== t['room-id'] ? t['source-room-id'] : null,
     srcBadges: t['source-badges'],
@@ -661,6 +689,19 @@ function closeCard() {
   $('#jump').hidden = true;
 }
 function closeMenu() { $('#menu').hidden = true; closeCard(); }
+function openMsgMenu(e, row, text) {
+  e.preventDefault(); e.stopPropagation();
+  $('#usercard').hidden = true;
+  const menu = $('#menu');
+  menu.replaceChildren(el('div', 'h', 'Nachricht'));
+  const add = (t, f) => { const b = el('button', null, t); b.type = 'button'; b.addEventListener('click', () => { closeMenu(); f(); }); menu.append(b); };
+  add('Nachricht kopieren', () => api.copy(text));
+  add('Rohdaten kopieren (Fehlersuche)', () => api.copy(row._raw || '(lokal erzeugte Nachricht, keine Rohdaten)'));
+  menu.hidden = false;
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.min(e.clientX, innerWidth - w - 8) + 'px';
+  menu.style.top = Math.min(e.clientY, innerHeight - h - 8) + 'px';
+}
 function openUserMenu(e, ch, m) {
   e.stopPropagation();
   const menu = $('#menu');
@@ -857,6 +898,14 @@ function applyDocks() {
   const D = S.prefs.docks;
   for (const [name, id] of [['channels', '#dockChannels'], ['account', '#dockAccount']]) {
     const el = $(id), d = D[name];
+    if (name === 'account' && d.edge === 'composer') {
+      const row = $('#inputRow');
+      if (el.parentElement !== row) row.append(el);
+      el.dataset.edge = 'composer'; el.dataset.orient = 'h';
+      el.style.width = ''; el.style.height = '';
+      delete el.dataset.narrow;
+      continue;
+    }
     placeDock(el, d.edge);
     const vert = el.dataset.orient === 'v';
     el.style.width = vert ? d.w + 'px' : '';
@@ -995,6 +1044,7 @@ function dropTarget(name, x, y) {
     if (y > H - 28) return 'bottom';
     return y < H / 2 ? 'head' : 'foot';
   }
+  if (name === 'account' && y > H - 100 && y < H - 24) return 'composer';
   const d = { left: x, right: W - x, top: y, bottom: H - y };
   return Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a));
 }
@@ -1003,7 +1053,8 @@ function previewRect(name, t) {
   const tw = name === 'mod' ? 96 : d.w, th = name === 'mod' ? 40 : d.h;
   return {
     left: [0, 0, tw, H], right: [W - tw, 0, tw, H], top: [0, 0, W, th], bottom: [0, H - th, W, th],
-    head: [0, 0, W, 46], foot: [0, H - 80, W, 44]
+    head: [0, 0, W, 46], foot: [0, H - 80, W, 44],
+    composer: [Math.round(W * 0.45), H - 46, Math.round(W * 0.55) - 16, 40]
   }[t];
 }
 function startDockDrag(name, e) {

@@ -391,3 +391,19 @@ html[data-view="player"] #main{flex:none;width:var(--chatW,380px);min-width:260p
 html[data-view="player"] #settings{left:auto;width:var(--chatW,380px);display:block;background:var(--bg)}
 html[data-view="player"] #settings[hidden]{display:none}
 html[data-view="player"] #settings .card{width:100%;max-width:none;height:100%;max-height:none;border-radius:0;border:0;border-left:1px solid var(--line);box-shadow:none}
+
+/* Mod-Docks: runde, macOS-artige Karten */
+#playerDocks{padding:8px;gap:0;background:var(--bg)}
+.pdock{background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pdock header{border-bottom:1px solid var(--line);background:transparent;padding:6px 12px;font-size:12.5px}
+.pdock .pbody{padding:4px 0}
+.pi{padding:5px 12px}
+.pi:last-child{border-bottom:0}
+.pdsplit{width:8px;background:transparent;position:relative}
+.pdsplit::after{content:"";position:absolute;left:3px;top:20%;bottom:20%;width:2px;border-radius:2px;background:transparent}
+.pdsplit:hover::after,.pdsplit.drag::after{background:var(--accent)}
+#pdSplitH{height:8px;background:var(--bg);position:relative}
+#pdSplitH::after{content:"";position:absolute;top:3px;left:40%;right:40%;height:2px;border-radius:2px;background:transparent}
+#pdSplitH:hover::after,#pdSplitH.drag::after{background:var(--accent)}
+#pdSplitH:hover,#pdSplitH.drag{background:var(--bg)}
+.pi .btns button{border-radius:8px}

@@ -15,9 +15,9 @@
       <div id="playerSlot"><span id="playerHint">Kein Kanal ausgewählt</span></div>
       <div id="pdSplitH" hidden title="Ziehen, um die Höhe der Mod-Docks zu ändern (Doppelklick: zurücksetzen)"></div>
       <div id="playerDocks" hidden>
-        <section class="pdock" id="pd-automod" data-k="automod"><header><b>AutoMod</b><span class="cnt"></span></header><div class="pbody"></div></section>
-        <section class="pdock" id="pd-activity" data-k="activity"><header><b>Aktivitätsfeed</b><span class="cnt"></span></header><div class="pbody"></div></section>
         <section class="pdock" id="pd-actions" data-k="actions"><header><b>Mod-Aktionen</b><span class="cnt"></span></header><div class="pbody"></div></section>
+        <section class="pdock" id="pd-activity" data-k="activity"><header><b>Aktivitätsfeed</b><span class="cnt"></span></header><div class="pbody"></div></section>
+        <section class="pdock" id="pd-automod" data-k="automod"><header><b>AutoMod</b><span class="cnt"></span></header><div class="pbody"></div></section>
       </div>
     </section>
     <div id="playerSplit" hidden title="Ziehen, um die Chat-Breite zu ändern (Doppelklick: zurücksetzen)"></div>
@@ -78,7 +78,6 @@
   </section>
   <section class="dock" id="dockAccount" data-dock="account">
     <div class="resizer" title="Ziehen zum Ändern der Größe (Doppelklick: zurücksetzen)"></div>
-    <span class="dock-grip" id="accGrip" title="Ziehen, um diese Leiste zu verschieben">⋮⋮</span>
     <button id="setBtn" type="button" title="Einstellungen" aria-label="Einstellungen">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
@@ -97,15 +96,6 @@
   <div class="card">
     <h2>Mit Twitch anmelden</h2>
     <p id="loginIntro">Melde dich mit deinem Twitch-Konto an, um zu schreiben und zu moderieren.</p>
-    <div id="ownId">
-    <p>Für Chat-Schreiben und Mod-Aktionen braucht die App eine eigene Twitch-Anwendung (einmalig, kostenlos).</p>
-    <ol>
-      <li>Öffne die <a href="https://dev.twitch.tv/console/apps" id="devLink">Twitch Developer Console</a> und wähle „Anwendung registrieren“.</li>
-      <li>Trage als OAuth-Redirect-URL <code>http://localhost</code> ein, Kategorie „Chat Bot“.</li>
-      <li>Füge die Client-ID hier ein.</li>
-    </ol>
-    <input id="clientId" placeholder="Client-ID" spellcheck="false">
-    </div>
     <div id="loginErr" hidden></div>
     <div class="row">
       <button id="loginLater" type="button" class="ghost">Nur lesen</button>

@@ -31,7 +31,7 @@ function normPrefs(p) {
   }
   for (const name of ['channels', 'account']) {
     const x = src[name] || {};
-    if (EDGES.includes(x.edge) || (name === 'account' && x.edge === 'composer')) d[name].edge = x.edge;
+    if (name !== 'account' && EDGES.includes(x.edge)) d[name].edge = x.edge;
     for (const k of ['w', 'h']) if (Number.isFinite(x[k])) d[name][k] = clampN(x[k], ...DOCK_LIM[name][k]);
   }
   const m = src.mod || {};
@@ -148,9 +148,8 @@ function updateAccount() {
 }
 function showLoginOverlay(simple, errText) {
   S.loginSimple = simple;
-  $('#ownId').hidden = simple;
-  $('#loginIntro').hidden = !simple;
-  if (!simple) $('#clientId').value = S.cfg.clientId || '';
+  $('#loginIntro').hidden = false;
+  if (!errText && !S.cfg.defaultClientId && !S.cfg.clientId) errText = 'Diese Version enthält keine Twitch-Client-ID (config.json). Bitte die Datei config.json mit der Client-ID ins Repo legen.';
   const err = $('#loginErr');
   err.hidden = !errText;
   err.textContent = errText || '';
@@ -162,13 +161,13 @@ function loginFail(msg) {
 }
 async function doLogin() {
   const simple = !!S.loginSimple;
-  const id = simple ? '' : $('#clientId').value.trim();
+  const id = S.cfg.clientId || '';
   $('#loginErr').hidden = true;
   $('#loginGo').disabled = true;
   const r = await api.login(id);
   $('#loginGo').disabled = false;
   if (r.error) { loginFail(r.error); return; }
-  await api.setConfig(simple ? { token: r.token } : { clientId: id, token: r.token });
+  await api.setConfig({ token: r.token });
   S.token = r.token;
   await validate();
   if (!S.user) { loginFail('Das Token wurde nicht akzeptiert.' + (simple ? '' : ' Prüfe die Client-ID.')); return; }
@@ -192,8 +191,8 @@ async function applyProfile() {
 }
 function openLogin() {
   closeSettings();
-  if (S.cfg.defaultClientId) { S.loginSimple = true; doLogin(); }
-  else showLoginOverlay(false);
+  if (S.cfg.defaultClientId || S.cfg.clientId) { S.loginSimple = true; doLogin(); }
+  else showLoginOverlay(true);
 }
 function logout() {
   S.token = null; S.user = null;
@@ -432,7 +431,6 @@ function addMessage(ch, m) {
   const acts = el('span', 'actions');
   const addBtn = (t, f, cls) => { const b = el('button', cls, t); b.type = 'button'; b.addEventListener('click', f); acts.append(b); };
   if (m.id && S.user) addBtn('↩ Antworten', () => startReply(ch, m, text));
-  if (m.id) addBtn('Pin', () => pinMessage(ch, m.id), 'mod-btn');
   if (m.id && m.uid && (!S.user || m.login !== S.user.login)) {
     addBtn('Löschen', () => mod.del(ch, m.id), 'mod-btn');
     addBtn('10 Min', () => mod.timeout(ch, m.uid, 600), 'mod-btn');
@@ -441,7 +439,7 @@ function addMessage(ch, m) {
   if (acts.childElementCount) row.append(acts);
   ch.chatters.add(m.login);
   if (m.hist) { row.classList.add('hist'); return row; }
-  if (mention && S.active !== ch.name) ch.mention = true;
+  if (!m.self && S.selfRe && S.selfRe.test(text) && S.active !== ch.name) ch.mention = true;
   if (S.prefs.mentionSound && !m.self && ((S.selfRe && S.selfRe.test(text)) || replyToMe)
       && (!document.hasFocus() || S.active !== ch.name)) playPing();
   pushRow(ch, row, true);
@@ -1091,8 +1089,6 @@ function bindUI() {
   $('#wClose').onclick = () => api.close();
   $('#loginLater').onclick = () => { $('#overlay').hidden = true; };
   $('#loginGo').onclick = doLogin;
-  $('#clientId').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
-  $('#devLink').addEventListener('click', (e) => { e.preventDefault(); api.openExternal('https://dev.twitch.tv/console/apps'); });
   $('#jump').onclick = () => { const ch = cur(); if (ch) { ch.box.scrollTop = ch.box.scrollHeight; ch.stick = true; } $('#jump').hidden = true; };
   document.addEventListener('click', closeMenu);
   $('#usercard').addEventListener('click', (e) => e.stopPropagation());
@@ -1189,7 +1185,7 @@ function applyDocks() {
 }
 
 /* ---------- Mod-Docks unter dem Player (AutoMod, Aktivitaet, Mod-Aktionen) ---------- */
-const PD = ['automod', 'activity', 'actions'];
+const PD = ['actions', 'activity', 'automod'];
 const PD_DEF = { on: { automod: true, activity: true, actions: true }, w: { automod: 1, activity: 1, actions: 1 }, h: 170 };
 const feedOf = (ch) => ch.feed || (ch.feed = { automod: new Map(), activity: [], actions: [], err: {} });
 function pushFeed(ch, kind, item) {
@@ -1605,7 +1601,6 @@ function bindSettings() {
     rz.addEventListener('pointerdown', (e) => startResize(name, el, e));
   });
   $('#dockHandle').addEventListener('pointerdown', (e) => startDockDrag('channels', e));
-  $('#accGrip').addEventListener('pointerdown', (e) => startDockDrag('account', e));
   $('#modGrip').addEventListener('pointerdown', (e) => startDockDrag('mod', e));
   $('#modScale').addEventListener('pointerdown', startScale);
   $('#modScale').addEventListener('dblclick', () => { S.prefs.docks.mod.scale = 1; applyDocks(); savePrefs(); });
@@ -2255,5 +2250,5 @@ function bindUpdates() {
   loadGlobalEmotes();
   loadPaintsBulk();
   connect();
-  if (!S.user && !S.cfg.channels.length) showLoginOverlay(!!S.cfg.defaultClientId);
+  if (!S.user && !S.cfg.channels.length) showLoginOverlay(true);
 })();

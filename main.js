@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, ipcMain, shell, safeStorage, nativeTheme, clipboard } = require('electron');
+const { app, BrowserWindow, WebContentsView, session, ipcMain, shell, safeStorage, nativeTheme, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -104,6 +104,7 @@ function cleanPrefs(p) {
   }
   if (typeof p.mentionSound === 'boolean') o.mentionSound = p.mentionSound;
   if (Number.isFinite(p.soundVolume)) o.soundVolume = Math.min(100, Math.max(0, Math.round(p.soundVolume)));
+  if (typeof p.modbar === 'boolean') o.modbar = p.modbar;
   if (typeof p.timestamps === 'boolean') o.timestamps = p.timestamps;
   if (typeof p.paints === 'boolean') o.paints = p.paints;
   if (typeof p.dividers === 'boolean') o.dividers = p.dividers;
@@ -136,9 +137,11 @@ let playerView = null, playerChannel = null;
 function ensurePlayer() {
   if (playerView || !win) return playerView;
   playerView = new WebContentsView({
-    webPreferences: { partition: 'persist:player', sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' }
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' }
   });
   const wc = playerView.webContents;
+  // ohne "Electron" im User-Agent, sonst behandelt Twitch den Player wie einen Bot
+  wc.setUserAgent(wc.getUserAgent().replace(/\s(Electron|lauchat)\/\S+/gi, ''));
   wc.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
   wc.on('will-navigate', (e, url) => {
     let ok = false;
@@ -154,10 +157,20 @@ function hidePlayer() {
   playerView.webContents.loadURL('about:blank');
   playerChannel = null;
 }
+ipcMain.handle('auth:clear', async () => {
+  // Abmelden: Twitch-Cookies loeschen, damit auch der Player abgemeldet ist
+  const ses = session.defaultSession;
+  const cookies = await ses.cookies.get({});
+  await Promise.all(cookies.filter((c) => /(^|\.)twitch\.tv$/.test((c.domain || '').replace(/^\./, '')))
+    .map((c) => ses.cookies.remove('https://' + (c.domain || '').replace(/^\./, '') + (c.path || '/'), c.name).catch(() => {})));
+  if (playerView && playerChannel) playerView.webContents.reload();
+  return true;
+});
 ipcMain.on('player:set', (_e, o) => {
   if (!win || !o || typeof o !== 'object') return;
   const ch = typeof o.channel === 'string' && /^[a-z0-9_]{1,25}$/i.test(o.channel) ? o.channel.toLowerCase() : null;
   const b = o.bounds;
+  if (o.hold && !o.show) { if (playerView) playerView.setVisible(false); return; }
   if (!o.show || !ch || !b || ![b.x, b.y, b.width, b.height].every(Number.isFinite) || b.width < 40 || b.height < 40) return hidePlayer();
   const v = ensurePlayer();
   v.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) });
@@ -241,7 +254,7 @@ ipcMain.handle('auth:login', (_e, clientId) => new Promise((resolve) => {
     e.preventDefault();
     const p = new URLSearchParams(new URL(navUrl).hash.slice(1));
     if (p.get('state') !== state) return finish({ error: 'Anmeldung konnte nicht bestätigt werden.' });
-    if (p.get('access_token')) finish({ token: p.get('access_token') });
+    if (p.get('access_token')) { finish({ token: p.get('access_token') }); if (playerView && playerChannel) playerView.webContents.reload(); }
     else finish({ error: p.get('error_description') || 'Anmeldung abgebrochen.' });
   };
   w.webContents.on('will-redirect', check);

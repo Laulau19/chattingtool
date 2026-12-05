@@ -66,7 +66,7 @@ In den Einstellungen unter **Ansicht** wechselst du zwischen zwei Modi (pro Kont
 - **Chatting-Modus**: wie bisher, nur der Chat.
 - **Full-Player-Modus**: der Stream des aktiven Kanals oben links, der Chat als Spalte rechts. Die Chat-Breite änderst du mit dem Trenner zwischen Player und Chat (Doppelklick: zurücksetzen). Darunter liegen die Mod-Docks (siehe unten).
 
-Der Player meldet sich bei Twitch separat an (für Abo-Werbefreiheit etc. einmalig im Player anmelden). Beim Öffnen der Einstellungen wird der Player kurz ausgeblendet.
+Der Player nutzt dieselbe Twitch-Anmeldung wie die App (Turbo oder Kanal-Abo entfernt die Werbung). Die Einstellungen öffnen sich im Full-Player-Modus als Panel über der Chat-Spalte, der Stream läuft weiter. Nach dem Update einmal abmelden und neu anmelden.
 
 ### Mod-Docks unter dem Player
 Nur in Kanälen, in denen du Moderator bist. Jedes Dock lässt sich in den Einstellungen einzeln abschalten; die Größen änderst du an den Trennern (Doppelklick: zurücksetzen).

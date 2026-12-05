@@ -7,7 +7,7 @@ const el = (tag, cls, text) => {
   return e;
 };
 const PAL = ['#FF4D4D', '#FF8A3D', '#E6B800', '#4CD964', '#32ADE6', '#5E5CE6', '#BF5AF2', '#FF5C93', '#2EC4B6', '#A3D977'];
-const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380 };
+const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true };
 const defButtons = () => [60, 600, 3600, 86400].map((secs) => ({ type: 'timeout', secs, reason: '', label: '' }))
   .concat([{ type: 'ban', reason: '', label: '' }, { type: 'unban', reason: '', label: '' }]);
 const defDocks = () => ({
@@ -42,6 +42,7 @@ function normPrefs(p) {
   out.pauseKey = p.pauseKey && p.pauseKey.code ? p.pauseKey : null;
   if ((Number(p.layoutV) || 1) < 2 && d.account.edge === 'bottom') d.account.edge = 'composer';
   out.layoutV = 2;
+  out.modbar = p.modbar !== false;
   out.viewMode = p.viewMode === 'player' ? 'player' : 'chat';
   out.playerChatW = Number.isFinite(p.playerChatW) ? clampN(p.playerChatW, 260, 900) : 380;
   out.pdOn = { automod: true, activity: true, actions: true, ...(p.pdOn || {}) };
@@ -197,6 +198,7 @@ function openLogin() {
 function logout() {
   S.token = null; S.user = null;
   api.setConfig({ token: null });
+  api.clearLogin();
   updateAccount();
   for (const ch of S.channels.values()) { ch.me = {}; ch.pdMod = false; ch.box.classList.remove('is-mod'); }
   updateToolbar();
@@ -871,7 +873,7 @@ function selectChannel(name) {
 function updateToolbar() {
   const ch = cur();
   const r = (ch && ch.room) || {};
-  $('#modbar').hidden = !(ch && ch.me.mod);
+  $('#modbar').hidden = !(ch && ch.me.mod && S.prefs.modbar !== false);
   $('#dockMod').hidden = $('#modbar').hidden;
   applyCorner();
   $('#bSlow').classList.toggle('on', Number(r.slow) > 0);
@@ -1464,6 +1466,7 @@ function initPD() {
   for (const k of PD) {
     $('#pdChk' + k[0].toUpperCase() + k.slice(1)).addEventListener('change', (e) => { S.prefs.pdOn[k] = e.target.checked; changePrefs(); });
   }
+  $('#modbarChk').addEventListener('change', (e) => { S.prefs.modbar = e.target.checked; changePrefs(); });
   $('#pdReset').onclick = () => { S.prefs.pdW = { ...PD_DEF.w }; S.prefs.pdH = PD_DEF.h; changePrefs(); };
   setInterval(() => { if (pdShown() && S.prefs.pdOn.automod) renderPD('automod'); }, 15000);
 }
@@ -1481,21 +1484,22 @@ let playerKey = '';
 function syncPlayer() {
   if (!window.api || !window.api.setPlayer) return;
   const ch = cur();
-  const blocked = !$('#settings').hidden || !$('#overlay').hidden;
-  const show = S.prefs.viewMode === 'player' && !!ch && !blocked;
+  const blocked = !$('#overlay').hidden;
+  const want = S.prefs.viewMode === 'player' && !!ch;
+  const show = want && !blocked, hold = want && blocked;
   $('#playerHint').hidden = !!ch;
   const r = $('#playerSlot').getBoundingClientRect();
   const bounds = { x: r.left, y: r.top, width: r.width, height: r.height };
-  const key = show ? ch.name + '|' + [bounds.x, bounds.y, bounds.width, bounds.height].map(Math.round).join(',') : '';
+  const key = show ? ch.name + '|' + [bounds.x, bounds.y, bounds.width, bounds.height].map(Math.round).join(',') : hold ? 'hold' : '';
   if (key === playerKey) return;
   playerKey = key;
-  window.api.setPlayer({ show, channel: ch ? ch.name : null, bounds });
+  window.api.setPlayer({ show, hold, channel: ch ? ch.name : null, bounds });
 }
 function initPlayer() {
   new ResizeObserver(syncPlayer).observe($('#playerSlot'));
   window.addEventListener('resize', syncPlayer);
   const mo = new MutationObserver(syncPlayer);
-  ['#settings', '#overlay'].forEach((s) => mo.observe($(s), { attributes: true, attributeFilter: ['hidden'] }));
+  ['#overlay'].forEach((s) => mo.observe($(s), { attributes: true, attributeFilter: ['hidden'] }));
   const sp = $('#playerSplit');
   sp.addEventListener('dblclick', () => { S.prefs.playerChatW = 380; applyView(); savePrefs(); });
   sp.addEventListener('pointerdown', (e) => {
@@ -1527,6 +1531,7 @@ function applyPrefs() {
   buildMention();
   buildKeywords();
   applyView();
+  updateToolbar();
   applyDocks();
   recolor();
   const ch = cur();
@@ -1537,6 +1542,7 @@ darkMq.addEventListener('change', () => { if (S.prefs.theme === 'system') recolo
 function renderSettings() {
   document.querySelectorAll('#segTheme button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.theme));
   document.querySelectorAll('#segView button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.viewMode));
+  $('#modbarChk').checked = S.prefs.modbar !== false;
   for (const k of PD) $('#pdChk' + k[0].toUpperCase() + k.slice(1)).checked = !!S.prefs.pdOn[k];
   $('#fsRange').value = S.prefs.fontSize;
   $('#paintsChk').checked = S.prefs.paints;

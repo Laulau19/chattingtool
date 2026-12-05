@@ -61,6 +61,13 @@ mit der du dich bisher angemeldet hast. Ohne Eintrag fragt LauChat wie bisher na
 - Rechtsklick auf Nachrichtentext: Nachricht oder Rohdaten kopieren (hilft bei der Fehlersuche).
 - Einstellungen: Hotkey zum Pausieren des Autoscrolls (solange gehalten), Keywords (gelb), Aliase (rot), eigene Usercard-Buttons (Timeouts/Bann mit Dauer und Grund).
 
+### Ansicht: Chatting- oder Full-Player-Modus
+In den Einstellungen unter **Ansicht** wechselst du zwischen zwei Modi (pro Konto gespeichert):
+- **Chatting-Modus**: wie bisher, nur der Chat.
+- **Full-Player-Modus**: der Stream des aktiven Kanals oben links, der Chat als Spalte rechts. Die Chat-Breite änderst du mit dem Trenner zwischen Player und Chat (Doppelklick: zurücksetzen). Unter dem Player ist Platz für die späteren Mod-Docks reserviert.
+
+Der Player meldet sich bei Twitch separat an (für Abo-Werbefreiheit etc. einmalig im Player anmelden). Beim Öffnen der Einstellungen wird der Player kurz ausgeblendet.
+
 ## Entwickeln
     npm install
     npm start

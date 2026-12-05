@@ -11,6 +11,11 @@
   <div id="regTop" class="reg"></div>
   <div id="midrow">
     <div id="regLeft" class="reg"></div>
+    <section id="playerArea" hidden>
+      <div id="playerSlot"><span id="playerHint">Kein Kanal ausgewählt</span></div>
+      <div id="playerDocks" hidden></div>
+    </section>
+    <div id="playerSplit" hidden title="Ziehen, um die Chat-Breite zu ändern (Doppelklick: zurücksetzen)"></div>
     <main id="main">
     <header id="chhead">
       <div id="chname"></div>
@@ -106,6 +111,14 @@
 <div id="settings" class="overlay" hidden>
   <div class="card wide" role="dialog" aria-labelledby="setTitle">
     <h2 id="setTitle">Einstellungen</h2>
+    <section>
+      <label>Ansicht</label>
+      <div class="seg" id="segView">
+        <button type="button" data-v="chat">Chatting-Modus</button>
+        <button type="button" data-v="player">Full-Player-Modus</button>
+      </div>
+      <p>Im Full-Player-Modus liegt der Stream des aktiven Kanals oben links, der Chat steht als Spalte rechts daneben.</p>
+    </section>
     <section>
       <label>Darstellung</label>
       <div class="seg" id="segTheme">

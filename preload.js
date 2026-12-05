@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('api', {
   getProfile: (id) => ipcRenderer.invoke('cfg:profile', id),
   isMaximized: () => ipcRenderer.invoke('win:is-max'),
   onMaxState: (cb) => ipcRenderer.on('win:max-state', (_e, v) => cb(v)),
+  setPlayer: (o) => ipcRenderer.send('player:set', o),
   minimize: () => ipcRenderer.send('win:min'),
   maximize: () => ipcRenderer.send('win:max'),
   close: () => ipcRenderer.send('win:close')

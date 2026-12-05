@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, safeStorage, nativeTheme, clipboard } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, safeStorage, nativeTheme, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -106,12 +106,55 @@ function cleanPrefs(p) {
   if (typeof p.dividers === 'boolean') o.dividers = p.dividers;
   if (['left', 'right', 'top', 'bottom'].includes(p.dockChannels)) o.dockChannels = p.dockChannels;
   if (['head', 'foot'].includes(p.dockMod)) o.dockMod = p.dockMod;
+  if (['chat', 'player'].includes(p.viewMode)) o.viewMode = p.viewMode;
+  if (Number.isFinite(p.playerChatW)) o.playerChatW = Math.min(900, Math.max(260, Math.round(p.playerChatW)));
   return o;
 }
 
 function openExternal(url) {
   if (/^https?:\/\//i.test(url)) shell.openExternal(url);
 }
+
+
+// ---- Video-Player (Full-Player-Modus) -------------------------------------
+// Der Twitch-Player wird als eigene Ansicht ueber das Fenster gelegt. Eine
+// eingebettete iframe geht nicht, weil Twitch eine echte Domain als "parent"
+// verlangt; als eigene Seite geladen funktioniert der Player direkt.
+let playerView = null, playerChannel = null;
+function ensurePlayer() {
+  if (playerView || !win) return playerView;
+  playerView = new WebContentsView({
+    webPreferences: { partition: 'persist:player', sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' }
+  });
+  const wc = playerView.webContents;
+  wc.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
+  wc.on('will-navigate', (e, url) => {
+    let ok = false;
+    try { const h = new URL(url).hostname; ok = h === 'twitch.tv' || h.endsWith('.twitch.tv'); } catch { /* ignore */ }
+    if (!ok) { e.preventDefault(); openExternal(url); }
+  });
+  win.contentView.addChildView(playerView);
+  return playerView;
+}
+function hidePlayer() {
+  if (!playerView) return;
+  playerView.setVisible(false);
+  playerView.webContents.loadURL('about:blank');
+  playerChannel = null;
+}
+ipcMain.on('player:set', (_e, o) => {
+  if (!win || !o || typeof o !== 'object') return;
+  const ch = typeof o.channel === 'string' && /^[a-z0-9_]{1,25}$/i.test(o.channel) ? o.channel.toLowerCase() : null;
+  const b = o.bounds;
+  if (!o.show || !ch || !b || ![b.x, b.y, b.width, b.height].every(Number.isFinite) || b.width < 40 || b.height < 40) return hidePlayer();
+  const v = ensurePlayer();
+  v.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) });
+  v.setVisible(true);
+  if (playerChannel !== ch) {
+    playerChannel = ch;
+    v.webContents.loadURL('https://player.twitch.tv/?' + new URLSearchParams({ channel: ch, parent: 'twitch.tv', muted: 'false', autoplay: 'true' }));
+  }
+});
 
 function createWindow() {
   win = new BrowserWindow({

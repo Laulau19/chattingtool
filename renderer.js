@@ -7,7 +7,7 @@ const el = (tag, cls, text) => {
   return e;
 };
 const PAL = ['#FF4D4D', '#FF8A3D', '#E6B800', '#4CD964', '#32ADE6', '#5E5CE6', '#BF5AF2', '#FF5C93', '#2EC4B6', '#A3D977'];
-const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60 };
+const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380 };
 const defButtons = () => [60, 600, 3600, 86400].map((secs) => ({ type: 'timeout', secs, reason: '', label: '' }))
   .concat([{ type: 'ban', reason: '', label: '' }, { type: 'unban', reason: '', label: '' }]);
 const defDocks = () => ({
@@ -42,6 +42,8 @@ function normPrefs(p) {
   out.pauseKey = p.pauseKey && p.pauseKey.code ? p.pauseKey : null;
   if ((Number(p.layoutV) || 1) < 2 && d.account.edge === 'bottom') d.account.edge = 'composer';
   out.layoutV = 2;
+  out.viewMode = p.viewMode === 'player' ? 'player' : 'chat';
+  out.playerChatW = Number.isFinite(p.playerChatW) ? clampN(p.playerChatW, 260, 900) : 380;
   out.docks = d;
   return out;
 }
@@ -852,6 +854,7 @@ function selectChannel(name) {
   renderReplyBar();
   renderInfo();
   renderPin();
+  syncPlayer();
   if (ch) refreshPin(ch);
   if (ch && Date.now() - (ch.infoAt || 0) > 30000) refreshInfo(ch);
   if (ch) { if (ch.stick) ch.box.scrollTop = ch.box.scrollHeight; $('#input').focus(); }
@@ -1173,6 +1176,55 @@ function applyDocks() {
   applyCorner();
   requestAnimationFrame(updateChev);
 }
+function applyView() {
+  const player = S.prefs.viewMode === 'player', root = document.documentElement;
+  if (player) root.dataset.view = 'player'; else delete root.dataset.view;
+  root.style.setProperty('--chatW', S.prefs.playerChatW + 'px');
+  $('#playerArea').hidden = !player;
+  $('#playerSplit').hidden = !player;
+  syncPlayer();
+}
+let playerKey = '';
+function syncPlayer() {
+  if (!window.api || !window.api.setPlayer) return;
+  const ch = cur();
+  const blocked = !$('#settings').hidden || !$('#overlay').hidden;
+  const show = S.prefs.viewMode === 'player' && !!ch && !blocked;
+  $('#playerHint').hidden = !!ch;
+  const r = $('#playerSlot').getBoundingClientRect();
+  const bounds = { x: r.left, y: r.top, width: r.width, height: r.height };
+  const key = show ? ch.name + '|' + [bounds.x, bounds.y, bounds.width, bounds.height].map(Math.round).join(',') : '';
+  if (key === playerKey) return;
+  playerKey = key;
+  window.api.setPlayer({ show, channel: ch ? ch.name : null, bounds });
+}
+function initPlayer() {
+  new ResizeObserver(syncPlayer).observe($('#playerSlot'));
+  window.addEventListener('resize', syncPlayer);
+  const mo = new MutationObserver(syncPlayer);
+  ['#settings', '#overlay'].forEach((s) => mo.observe($(s), { attributes: true, attributeFilter: ['hidden'] }));
+  const sp = $('#playerSplit');
+  sp.addEventListener('dblclick', () => { S.prefs.playerChatW = 380; applyView(); savePrefs(); });
+  sp.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    sp.setPointerCapture(e.pointerId);
+    sp.classList.add('drag');
+    const move = (ev) => {
+      const rr = $('#regRight').offsetWidth ? $('#regRight').getBoundingClientRect().left : window.innerWidth;
+      S.prefs.playerChatW = clampN(Math.round(rr - ev.clientX), 260, Math.max(260, Math.min(900, window.innerWidth - 360)));
+      applyView();
+    };
+    const up = () => {
+      sp.classList.remove('drag');
+      sp.removeEventListener('pointermove', move);
+      sp.removeEventListener('pointerup', up);
+      savePrefs();
+    };
+    sp.addEventListener('pointermove', move);
+    sp.addEventListener('pointerup', up);
+  });
+}
 function applyPrefs() {
   const p = S.prefs, root = document.documentElement;
   if (p.theme === 'system') delete root.dataset.theme; else root.dataset.theme = p.theme;
@@ -1181,6 +1233,7 @@ function applyPrefs() {
   if (p.timestamps) delete root.dataset.timestamps; else root.dataset.timestamps = '0';
   buildMention();
   buildKeywords();
+  applyView();
   applyDocks();
   recolor();
   const ch = cur();
@@ -1190,6 +1243,7 @@ darkMq.addEventListener('change', () => { if (S.prefs.theme === 'system') recolo
 
 function renderSettings() {
   document.querySelectorAll('#segTheme button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.theme));
+  document.querySelectorAll('#segView button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.viewMode));
   $('#fsRange').value = S.prefs.fontSize;
   $('#paintsChk').checked = S.prefs.paints;
   $('#divChk').checked = S.prefs.dividers;
@@ -1221,6 +1275,7 @@ function bindSettings() {
   $('#setDone').onclick = closeSettings;
   $('#settings').addEventListener('mousedown', (e) => { if (e.target.id === 'settings') closeSettings(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSettings(); });
+  document.querySelectorAll('#segView button').forEach((b) => b.addEventListener('click', () => { S.prefs.viewMode = b.dataset.v; changePrefs(); }));
   document.querySelectorAll('#segTheme button').forEach((b) => b.addEventListener('click', () => { S.prefs.theme = b.dataset.v; changePrefs(); }));
   $('#fsRange').addEventListener('input', (e) => { S.prefs.fontSize = Number(e.target.value); changePrefs(); });
   $('#aliasIn').addEventListener('keydown', (e) => {
@@ -1881,6 +1936,7 @@ function bindUpdates() {
   bindUI();
   bindChev();
   bindSettings();
+  initPlayer();
   bindExtras();
   bindUpdates();
   applyPrefs();

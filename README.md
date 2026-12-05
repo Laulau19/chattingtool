@@ -64,9 +64,17 @@ mit der du dich bisher angemeldet hast. Ohne Eintrag fragt LauChat wie bisher na
 ### Ansicht: Chatting- oder Full-Player-Modus
 In den Einstellungen unter **Ansicht** wechselst du zwischen zwei Modi (pro Konto gespeichert):
 - **Chatting-Modus**: wie bisher, nur der Chat.
-- **Full-Player-Modus**: der Stream des aktiven Kanals oben links, der Chat als Spalte rechts. Die Chat-Breite änderst du mit dem Trenner zwischen Player und Chat (Doppelklick: zurücksetzen). Unter dem Player ist Platz für die späteren Mod-Docks reserviert.
+- **Full-Player-Modus**: der Stream des aktiven Kanals oben links, der Chat als Spalte rechts. Die Chat-Breite änderst du mit dem Trenner zwischen Player und Chat (Doppelklick: zurücksetzen). Darunter liegen die Mod-Docks (siehe unten).
 
 Der Player meldet sich bei Twitch separat an (für Abo-Werbefreiheit etc. einmalig im Player anmelden). Beim Öffnen der Einstellungen wird der Player kurz ausgeblendet.
+
+### Mod-Docks unter dem Player
+Nur in Kanälen, in denen du Moderator bist. Jedes Dock lässt sich in den Einstellungen einzeln abschalten; die Größen änderst du an den Trennern (Doppelklick: zurücksetzen).
+- **AutoMod**: gehaltene Nachrichten mit Grund, per Knopf zulassen oder ablehnen.
+- **Aktivitätsfeed**: Follower, Abos, Geschenk-Abos, Raids und Bits.
+- **Mod-Aktionen**: Bans, Timeouts, Löschungen, Warnungen, Chat-Einstellungen und mehr, mit Namen des Mods.
+
+Die Docks laufen über Twitch-EventSub und gelten für den gerade aktiven Kanal; angezeigt wird nur, was seit dem Öffnen passiert ist. **Wichtig:** Für AutoMod und Mod-Aktionen braucht die App neue Berechtigungen. Nach dem Update einmal in den Einstellungen abmelden und neu anmelden.
 
 ## Entwickeln
     npm install

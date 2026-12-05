@@ -37,7 +37,10 @@ const SCOPES = [
   'user:manage:blocked_users',
   'moderator:read:followers',
   'channel:manage:polls',
-  'channel:manage:predictions'
+  'channel:manage:predictions',
+  'moderator:manage:automod',
+  'moderator:read:blocked_terms',
+  'moderator:read:unban_requests'
 ].join(' ');
 
 let win;
@@ -107,6 +110,15 @@ function cleanPrefs(p) {
   if (['left', 'right', 'top', 'bottom'].includes(p.dockChannels)) o.dockChannels = p.dockChannels;
   if (['head', 'foot'].includes(p.dockMod)) o.dockMod = p.dockMod;
   if (['chat', 'player'].includes(p.viewMode)) o.viewMode = p.viewMode;
+  if (p.pdOn && typeof p.pdOn === 'object') {
+    o.pdOn = {};
+    for (const k of ['automod', 'activity', 'actions']) if (typeof p.pdOn[k] === 'boolean') o.pdOn[k] = p.pdOn[k];
+  }
+  if (p.pdW && typeof p.pdW === 'object') {
+    o.pdW = {};
+    for (const k of ['automod', 'activity', 'actions']) if (Number.isFinite(p.pdW[k])) o.pdW[k] = Math.min(8, Math.max(0.2, p.pdW[k]));
+  }
+  if (Number.isFinite(p.pdH)) o.pdH = Math.min(520, Math.max(110, Math.round(p.pdH)));
   if (Number.isFinite(p.playerChatW)) o.playerChatW = Math.min(900, Math.max(260, Math.round(p.playerChatW)));
   return o;
 }

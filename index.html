@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.7tv.app https://static-cdn.jtvnw.net; connect-src wss://irc-ws.chat.twitch.tv https://api.twitch.tv https://id.twitch.tv https://7tv.io https://recent-messages.robotty.de;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.7tv.app https://static-cdn.jtvnw.net; connect-src wss://irc-ws.chat.twitch.tv wss://eventsub.wss.twitch.tv https://api.twitch.tv https://id.twitch.tv https://7tv.io https://recent-messages.robotty.de;">
 <title>LauChat</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -13,7 +13,12 @@
     <div id="regLeft" class="reg"></div>
     <section id="playerArea" hidden>
       <div id="playerSlot"><span id="playerHint">Kein Kanal ausgewählt</span></div>
-      <div id="playerDocks" hidden></div>
+      <div id="pdSplitH" hidden title="Ziehen, um die Höhe der Mod-Docks zu ändern (Doppelklick: zurücksetzen)"></div>
+      <div id="playerDocks" hidden>
+        <section class="pdock" id="pd-automod" data-k="automod"><header><b>AutoMod</b><span class="cnt"></span></header><div class="pbody"></div></section>
+        <section class="pdock" id="pd-activity" data-k="activity"><header><b>Aktivitätsfeed</b><span class="cnt"></span></header><div class="pbody"></div></section>
+        <section class="pdock" id="pd-actions" data-k="actions"><header><b>Mod-Aktionen</b><span class="cnt"></span></header><div class="pbody"></div></section>
+      </div>
     </section>
     <div id="playerSplit" hidden title="Ziehen, um die Chat-Breite zu ändern (Doppelklick: zurücksetzen)"></div>
     <main id="main">
@@ -118,6 +123,14 @@
         <button type="button" data-v="player">Full-Player-Modus</button>
       </div>
       <p>Im Full-Player-Modus liegt der Stream des aktiven Kanals oben links, der Chat steht als Spalte rechts daneben.</p>
+    </section>
+    <section>
+      <label>Mod-Docks im Full-Player-Modus</label>
+      <label class="check sp"><input type="checkbox" id="pdChkAutomod"> AutoMod (gehaltene Nachrichten zulassen oder ablehnen)</label>
+      <label class="check sp"><input type="checkbox" id="pdChkActivity"> Aktivitätsfeed (Follower, Abos, Geschenke, Raids, Bits)</label>
+      <label class="check sp"><input type="checkbox" id="pdChkActions"> Mod-Aktionen (Bans, Timeouts, Löschungen, Chat-Einstellungen)</label>
+      <p>Die Docks erscheinen unter dem Player, nur in Kanälen, in denen du Moderator bist. Größen änderst du durch Ziehen der Trenner.</p>
+      <button id="pdReset" type="button" class="ghost">Größen zurücksetzen</button>
     </section>
     <section>
       <label>Darstellung</label>

@@ -44,6 +44,9 @@ function normPrefs(p) {
   out.layoutV = 2;
   out.viewMode = p.viewMode === 'player' ? 'player' : 'chat';
   out.playerChatW = Number.isFinite(p.playerChatW) ? clampN(p.playerChatW, 260, 900) : 380;
+  out.pdOn = { automod: true, activity: true, actions: true, ...(p.pdOn || {}) };
+  out.pdW = { automod: 1, activity: 1, actions: 1, ...(p.pdW || {}) };
+  out.pdH = Number.isFinite(p.pdH) ? clampN(p.pdH, 110, 520) : 170;
   out.docks = d;
   return out;
 }
@@ -195,8 +198,9 @@ function logout() {
   S.token = null; S.user = null;
   api.setConfig({ token: null });
   updateAccount();
-  for (const ch of S.channels.values()) { ch.me = {}; ch.box.classList.remove('is-mod'); }
+  for (const ch of S.channels.values()) { ch.me = {}; ch.pdMod = false; ch.box.classList.remove('is-mod'); }
   updateToolbar();
+  applyPD();
   connect();
 }
 
@@ -731,15 +735,19 @@ function handleLine(line) {
         mod: m.tags.mod === '1' || /broadcaster\//.test(m.tags.badges || '')
       };
       ch.box.classList.toggle('is-mod', ch.me.mod);
+      if (S.active === ch.name && ch.pdMod !== ch.me.mod) { ch.pdMod = ch.me.mod; applyPD(); }
       if (ch.me.mod && !ch.pinChecked) { ch.pinChecked = true; refreshPin(ch); }
       if (S.active === ch.name) updateToolbar();
       break;
     case 'PRIVMSG':
-      if (ch) addMessage(ch, msgFromIrc(m));
+      if (ch) {
+        addMessage(ch, msgFromIrc(m));
+        if (Number(m.tags.bits) > 0) pushFeed(ch, 'activity', { kind: 'cheer', text: `${m.tags['display-name'] || ''} cheert ${m.tags.bits} Bits.` });
+      }
       break;
     case 'USERNOTICE':
       if (!ch) break;
-      if (m.tags['system-msg']) addSystem(ch, m.tags['system-msg'], m.tags['msg-id'] === 'raid' ? 'raid' : '');
+      if (m.tags['system-msg']) { addSystem(ch, m.tags['system-msg'], m.tags['msg-id'] === 'raid' ? 'raid' : ''); noticeFeed(ch, m); }
       if (m.trailing) addMessage(ch, msgFromIrc(m, m.tags.login || 'unbekannt'));
       break;
     case 'CLEARCHAT':
@@ -854,6 +862,7 @@ function selectChannel(name) {
   renderReplyBar();
   renderInfo();
   renderPin();
+  applyPD();
   syncPlayer();
   if (ch) refreshPin(ch);
   if (ch && Date.now() - (ch.infoAt || 0) > 30000) refreshInfo(ch);
@@ -1176,12 +1185,296 @@ function applyDocks() {
   applyCorner();
   requestAnimationFrame(updateChev);
 }
+
+/* ---------- Mod-Docks unter dem Player (AutoMod, Aktivitaet, Mod-Aktionen) ---------- */
+const PD = ['automod', 'activity', 'actions'];
+const PD_DEF = { on: { automod: true, activity: true, actions: true }, w: { automod: 1, activity: 1, actions: 1 }, h: 170 };
+const feedOf = (ch) => ch.feed || (ch.feed = { automod: new Map(), activity: [], actions: [], err: {} });
+function pushFeed(ch, kind, item) {
+  const a = feedOf(ch)[kind];
+  a.unshift({ ts: Date.now(), ...item });
+  if (a.length > 200) a.length = 200;
+  if (S.active === ch.name) renderPD(kind);
+}
+const pdShown = () => S.prefs.viewMode === 'player' && PD.some((k) => S.prefs.pdOn[k]) && !!S.user && !!cur() && !!cur().me && !!cur().me.mod;
+const fmtSecs = (s) => fmtDur(Math.max(10, Math.round(s / 10) * 10));
+
+function noticeFeed(ch, m) {
+  const id = m.tags['msg-id'], text = m.tags['system-msg'];
+  if (!text) return;
+  let kind = null;
+  if (['sub', 'resub'].includes(id)) kind = 'sub';
+  else if (['subgift', 'submysterygift', 'giftpaidupgrade', 'anongiftpaidupgrade', 'communitypayforward', 'standardpayforward'].includes(id)) kind = 'gift';
+  else if (id === 'raid') kind = 'raid';
+  if (kind) pushFeed(ch, 'activity', { kind, text });
+}
+function fmtModAction(e) {
+  let a = e.action || '';
+  if (a.startsWith('shared_chat_')) a = a.slice(12);
+  const o = e[a] || e['shared_chat_' + a] || {}, t = o.user_login || o.user_name || '';
+  const why = o.reason ? ' (' + o.reason + ')' : '';
+  switch (a) {
+    case 'ban': return `bannte ${t}${why}`;
+    case 'timeout': return `Timeout für ${t}${o.expires_at ? ' · ' + fmtSecs((Date.parse(o.expires_at) - Date.now()) / 1000) : ''}${why}`;
+    case 'unban': return `entbannte ${t}`;
+    case 'untimeout': return `hob den Timeout von ${t} auf`;
+    case 'delete': return `löschte Nachricht von ${t}: „${(o.message_body || '').slice(0, 120)}“`;
+    case 'warn': return `verwarnte ${t}${why}`;
+    case 'vip': return `machte ${t} zum VIP`;
+    case 'unvip': return `entfernte VIP von ${t}`;
+    case 'mod': return `machte ${t} zum Mod`;
+    case 'unmod': return `entfernte Mod von ${t}`;
+    case 'raid': return `startete Raid auf ${t}`;
+    case 'unraid': return `brach den Raid auf ${t} ab`;
+    case 'clear': return 'leerte den Chat';
+    case 'slow': return `Langsamer Modus (${o.wait_time_seconds} s)`;
+    case 'slowoff': return 'Langsamer Modus aus';
+    case 'followers': return `Follower-Modus (${o.follow_duration_minutes || 0} Min)`;
+    case 'followersoff': return 'Follower-Modus aus';
+    case 'subscribers': return 'Nur-Abonnenten an';
+    case 'subscribersoff': return 'Nur-Abonnenten aus';
+    case 'emoteonly': return 'Nur-Emotes an';
+    case 'emoteonlyoff': return 'Nur-Emotes aus';
+    case 'uniquechat': return 'Eindeutiger Chat an';
+    case 'uniquechatoff': return 'Eindeutiger Chat aus';
+    case 'approve_unban_request': return `genehmigte Entbannungsantrag von ${(e.unban_request || {}).user_login || ''}`;
+    case 'deny_unban_request': return `lehnte Entbannungsantrag von ${(e.unban_request || {}).user_login || ''} ab`;
+    case 'add_blocked_term': case 'add_permitted_term': case 'remove_blocked_term': case 'remove_permitted_term': {
+      const at = e.automod_terms || {}, words = (at.terms || []).join(', ');
+      return (a.startsWith('add') ? 'fügte hinzu' : 'entfernte') + (a.includes('blocked') ? ' (gesperrt): ' : ' (erlaubt): ') + words;
+    }
+    default: return a ? 'führte „' + a + '“ aus' : 'Aktion';
+  }
+}
+
+function pdRow(kind, it) {
+  const row = el('div', 'pi');
+  row.append(el('span', 't', fmtTime(it.ts)));
+  if (kind === 'automod') {
+    row.append(el('span', 'who', it.name + ': '), document.createTextNode(it.text));
+    row.append(el('span', 'why', it.why));
+    if (it.status === 'pending') {
+      const b = el('div', 'btns');
+      for (const [cls, label, action] of [['ok', 'Zulassen', 'ALLOW'], ['no', 'Ablehnen', 'DENY']]) {
+        const x = el('button', cls, label); x.type = 'button';
+        x.addEventListener('click', () => resolveAutomod(it, action));
+        b.append(x);
+      }
+      row.append(b);
+    } else {
+      row.classList.add('done');
+      row.append(el('span', 'why', { approved: 'Zugelassen', denied: 'Abgelehnt', expired: 'Abgelaufen' }[it.status] + (it.by ? ' von ' + it.by : '')));
+    }
+  } else if (kind === 'activity') {
+    row.classList.add('k-' + it.kind);
+    row.append(document.createTextNode(it.text));
+  } else {
+    row.append(el('span', 'who', it.mod + ' '), document.createTextNode(it.text));
+  }
+  return row;
+}
+function renderPD(kind) {
+  if (!kind) { PD.forEach(renderPD); return; }
+  const dock = $('#pd-' + kind), body = dock.querySelector('.pbody'), cnt = dock.querySelector('.cnt');
+  const ch = cur();
+  body.replaceChildren();
+  cnt.textContent = ''; cnt.classList.remove('hot');
+  if (!ch) return;
+  const f = feedOf(ch);
+  if (f.err[kind]) body.append(el('div', 'pnote err', f.err[kind]));
+  let items = kind === 'automod' ? [...f.automod.values()].sort((a, b) => b.ts - a.ts) : f[kind];
+  if (kind === 'automod') {
+    const now = Date.now();
+    items.forEach((i) => { if (i.status === 'pending' && now - i.ts > 180000) i.status = 'expired'; });
+    items.sort((a, b) => (b.status === 'pending') - (a.status === 'pending') || b.ts - a.ts);
+    const n = items.filter((i) => i.status === 'pending').length;
+    cnt.textContent = n ? String(n) : '';
+    cnt.classList.toggle('hot', n > 0);
+  } else cnt.textContent = items.length ? String(items.length) : '';
+  if (!items.length && !f.err[kind]) {
+    body.append(el('div', 'pnote', { automod: 'Keine gehaltenen Nachrichten.', activity: 'Noch keine Aktivität seit dem Öffnen.', actions: 'Noch keine Mod-Aktionen seit dem Öffnen.' }[kind]));
+  }
+  const frag = document.createDocumentFragment();
+  items.slice(0, 100).forEach((it) => frag.append(pdRow(kind, it)));
+  body.append(frag);
+}
+async function resolveAutomod(it, action) {
+  const ch = cur();
+  try {
+    await helix('POST', '/moderation/automod/message', null, { user_id: S.user.id, msg_id: it.id, action });
+    it.status = action === 'ALLOW' ? 'approved' : 'denied';
+    it.by = S.user.login;
+    renderPD('automod');
+  } catch (e) {
+    if (ch) addSystem(ch, 'AutoMod: ' + e.message, 'err');
+  }
+}
+
+/* EventSub (WebSocket) - nur fuer den aktiven Kanal */
+const ES = { ws: null, sid: null, ids: [], subbed: null, gen: 0, ka: null, retry: 0, timer: null };
+const ES_TYPES = [
+  { type: 'automod.message.hold', v: '2', dock: 'automod', scope: [['moderator:manage:automod']] },
+  { type: 'automod.message.update', v: '2', dock: 'automod', scope: [['moderator:manage:automod']] },
+  { type: 'channel.moderate', v: '2', dock: 'actions', scope: [
+    ['moderator:read:blocked_terms', 'moderator:manage:blocked_terms'], ['moderator:read:chat_settings', 'moderator:manage:chat_settings'],
+    ['moderator:read:unban_requests', 'moderator:manage:unban_requests'], ['moderator:read:banned_users', 'moderator:manage:banned_users'],
+    ['moderator:read:chat_messages', 'moderator:manage:chat_messages'], ['moderator:read:warnings', 'moderator:manage:warnings'],
+    ['moderator:read:moderators'], ['moderator:read:vips']] },
+  { type: 'channel.follow', v: '2', dock: 'activity', scope: [['moderator:read:followers']] }
+];
+const RELOGIN = 'Berechtigung fehlt. Bitte in den Einstellungen abmelden und neu anmelden.';
+const subKey = (ch) => ch.name + PD.map((k) => (S.prefs.pdOn[k] ? 1 : 0)).join('');
+function esWanted() { return pdShown() ? cur() : null; }
+function esSync() {
+  const ch = esWanted();
+  if (!ch) { esClose(); return; }
+  if (!ES.ws) { esConnect(); return; }
+  if (ES.sid && ES.subbed !== subKey(ch)) esSubscribe(ch);
+}
+function esClose() {
+  clearTimeout(ES.timer); clearTimeout(ES.ka);
+  const ws = ES.ws;
+  ES.ws = null; ES.sid = null; ES.ids = []; ES.subbed = null; ES.gen++;
+  if (ws) { try { ws.close(); } catch { /* ignore */ } }
+}
+function esKeep(sec) {
+  clearTimeout(ES.ka);
+  ES.ka = setTimeout(() => { const w = ES.ws; if (w) { try { w.close(); } catch { /* ignore */ } } }, ((sec || 10) + 8) * 1000);
+}
+function esConnect(url) {
+  let ws;
+  try { ws = new WebSocket(url || 'wss://eventsub.wss.twitch.tv/ws'); } catch { return; }
+  const reconnect = !!url, old = ES.ws;
+  if (!reconnect) ES.ws = ws;
+  ws.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    const t = m.metadata && m.metadata.message_type, p = m.payload || {};
+    if (t === 'session_welcome') {
+      ES.kaSec = p.session.keepalive_timeout_seconds || 10;
+      esKeep(ES.kaSec);
+      if (reconnect) { ES.ws = ws; if (old) { try { old.close(); } catch { /* ignore */ } } return; }
+      ES.sid = p.session.id; ES.retry = 0; ES.subbed = null; ES.ids = [];
+      const ch = esWanted(); if (ch) esSubscribe(ch);
+    } else if (t === 'session_keepalive') esKeep(ES.kaSec);
+    else if (t === 'session_reconnect') { esKeep(ES.kaSec); esConnect(p.session.reconnect_url); }
+    else if (t === 'notification') { esKeep(ES.kaSec); esEvent(p.subscription.type, p.event || {}); }
+  };
+  ws.onclose = () => {
+    if (ES.ws !== ws) return;
+    ES.ws = null; ES.sid = null; ES.ids = []; ES.subbed = null; clearTimeout(ES.ka);
+    if (!esWanted()) return;
+    ES.retry = Math.min(ES.retry + 1, 6);
+    ES.timer = setTimeout(esSync, Math.min(30000, 1500 * 2 ** ES.retry));
+  };
+  ws.onerror = () => { /* onclose uebernimmt */ };
+}
+async function esSubscribe(ch) {
+  const gen = ++ES.gen, sid = ES.sid, old = ES.ids;
+  ES.ids = []; ES.subbed = subKey(ch);
+  old.forEach((id) => helix('DELETE', '/eventsub/subscriptions', { id }).catch(() => {}));
+  const f = feedOf(ch); f.err = {};
+  for (const t of ES_TYPES) {
+    if (!S.prefs.pdOn[t.dock]) continue;
+    if (S.scopes && S.scopes.length && !t.scope.every((anyOf) => anyOf.some((s) => S.scopes.includes(s)))) { f.err[t.dock] = RELOGIN; continue; }
+    try {
+      const r = await helix('POST', '/eventsub/subscriptions', null, {
+        type: t.type, version: t.v,
+        condition: { broadcaster_user_id: ch.id, moderator_user_id: S.user.id },
+        transport: { method: 'websocket', session_id: sid }
+      });
+      const id = r && r.data && r.data[0] && r.data[0].id;
+      if (id) { if (gen === ES.gen) ES.ids.push(id); else helix('DELETE', '/eventsub/subscriptions', { id }).catch(() => {}); }
+    } catch (e) { f.err[t.dock] = 'Nicht verfügbar: ' + e.message; }
+    if (gen !== ES.gen) return;
+  }
+  if (S.active === ch.name) renderPD();
+}
+function esEvent(type, e) {
+  const ch = S.channels.get((e.broadcaster_user_login || '').toLowerCase());
+  if (!ch) return;
+  if (type === 'automod.message.hold') {
+    const lvl = e.automod && e.automod.level;
+    const why = e.reason === 'automod' ? 'AutoMod: ' + (e.automod.category || '') + (lvl ? ' (Stufe ' + lvl + ')' : '')
+      : e.reason === 'blocked_term' ? 'Gesperrter Begriff' : e.reason === 'blocked_link' ? 'Gesperrter Link' : 'Zur Prüfung gehalten';
+    feedOf(ch).automod.set(e.message_id, {
+      id: e.message_id, ts: Date.parse(e.held_at) || Date.now(), name: e.user_name || e.user_login,
+      text: (e.message && e.message.text) || '', why, status: 'pending'
+    });
+    if (S.active === ch.name) renderPD('automod');
+  } else if (type === 'automod.message.update') {
+    const it = feedOf(ch).automod.get(e.message_id);
+    if (it) { it.status = e.status === 'approved' ? 'approved' : 'denied'; it.by = e.moderator_user_login; if (S.active === ch.name) renderPD('automod'); }
+  } else if (type === 'channel.moderate') {
+    pushFeed(ch, 'actions', { mod: e.moderator_user_name || e.moderator_user_login, text: fmtModAction(e) });
+  } else if (type === 'channel.follow') {
+    pushFeed(ch, 'activity', { kind: 'follow', text: (e.user_name || e.user_login) + ' folgt jetzt.' });
+  }
+}
+
+/* Layout + Groessen */
+function applyPD() {
+  const show = pdShown(), wrap = $('#playerDocks');
+  wrap.hidden = !show; $('#pdSplitH').hidden = !show;
+  wrap.style.height = S.prefs.pdH + 'px';
+  wrap.querySelectorAll('.pdsplit').forEach((e) => e.remove());
+  let prev = null;
+  for (const k of PD) {
+    const d = $('#pd-' + k);
+    d.hidden = !S.prefs.pdOn[k];
+    d.style.flex = S.prefs.pdW[k] + ' 1 0';
+    if (d.hidden) continue;
+    if (prev) {
+      const s = el('div', 'pdsplit');
+      s.addEventListener('pointerdown', (e) => startPdSplit(s, prev, k, e));
+      s.addEventListener('dblclick', () => { S.prefs.pdW = { ...PD_DEF.w }; applyPD(); savePrefs(); });
+      d.before(s);
+    }
+    prev = k;
+  }
+  if (show) renderPD();
+  esSync();
+}
+function startPdSplit(s, a, b, e) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  const da = $('#pd-' + a), db = $('#pd-' + b);
+  const pa = da.offsetWidth, pb = db.offsetWidth, wa = S.prefs.pdW[a], wb = S.prefs.pdW[b], x0 = e.clientX;
+  s.setPointerCapture(e.pointerId); s.classList.add('drag');
+  const move = (ev) => {
+    const na = clampN(pa + ev.clientX - x0, 110, pa + pb - 110);
+    S.prefs.pdW[a] = (na / (pa + pb)) * (wa + wb);
+    S.prefs.pdW[b] = ((pa + pb - na) / (pa + pb)) * (wa + wb);
+    da.style.flex = S.prefs.pdW[a] + ' 1 0'; db.style.flex = S.prefs.pdW[b] + ' 1 0';
+  };
+  const up = () => { s.classList.remove('drag'); s.removeEventListener('pointermove', move); s.removeEventListener('pointerup', up); savePrefs(); };
+  s.addEventListener('pointermove', move); s.addEventListener('pointerup', up);
+}
+function initPD() {
+  const h = $('#pdSplitH');
+  h.addEventListener('dblclick', () => { S.prefs.pdH = PD_DEF.h; applyPD(); savePrefs(); });
+  h.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const h0 = S.prefs.pdH, y0 = e.clientY, max = Math.max(110, $('#playerArea').offsetHeight - 220);
+    h.setPointerCapture(e.pointerId); h.classList.add('drag');
+    const move = (ev) => { S.prefs.pdH = clampN(Math.round(h0 + y0 - ev.clientY), 110, Math.min(520, max)); $('#playerDocks').style.height = S.prefs.pdH + 'px'; };
+    const up = () => { h.classList.remove('drag'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); savePrefs(); };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
+  });
+  for (const k of PD) {
+    $('#pdChk' + k[0].toUpperCase() + k.slice(1)).addEventListener('change', (e) => { S.prefs.pdOn[k] = e.target.checked; changePrefs(); });
+  }
+  $('#pdReset').onclick = () => { S.prefs.pdW = { ...PD_DEF.w }; S.prefs.pdH = PD_DEF.h; changePrefs(); };
+  setInterval(() => { if (pdShown() && S.prefs.pdOn.automod) renderPD('automod'); }, 15000);
+}
+
 function applyView() {
   const player = S.prefs.viewMode === 'player', root = document.documentElement;
   if (player) root.dataset.view = 'player'; else delete root.dataset.view;
   root.style.setProperty('--chatW', S.prefs.playerChatW + 'px');
   $('#playerArea').hidden = !player;
   $('#playerSplit').hidden = !player;
+  applyPD();
   syncPlayer();
 }
 let playerKey = '';
@@ -1244,6 +1537,7 @@ darkMq.addEventListener('change', () => { if (S.prefs.theme === 'system') recolo
 function renderSettings() {
   document.querySelectorAll('#segTheme button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.theme));
   document.querySelectorAll('#segView button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.viewMode));
+  for (const k of PD) $('#pdChk' + k[0].toUpperCase() + k.slice(1)).checked = !!S.prefs.pdOn[k];
   $('#fsRange').value = S.prefs.fontSize;
   $('#paintsChk').checked = S.prefs.paints;
   $('#divChk').checked = S.prefs.dividers;
@@ -1937,6 +2231,7 @@ function bindUpdates() {
   bindChev();
   bindSettings();
   initPlayer();
+  initPD();
   bindExtras();
   bindUpdates();
   applyPrefs();

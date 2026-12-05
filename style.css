@@ -356,7 +356,33 @@ body.dragging *{-webkit-app-region:no-drag!important}
 #playerArea{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:#000}
 #playerArea[hidden],#playerSplit[hidden]{display:none}
 #playerSlot{flex:1;min-height:0;display:grid;place-items:center;color:#888;font-size:13px}
-#playerDocks{flex:none;height:150px;border-top:1px solid var(--line);background:var(--bg)}
+#playerDocks{flex:none;height:170px;display:flex;min-height:0;background:var(--bg)}
+#playerDocks[hidden],#pdSplitH[hidden]{display:none}
+#pdSplitH{flex:none;height:5px;cursor:row-resize;background:var(--line)}
+#pdSplitH:hover,#pdSplitH.drag{background:var(--accent)}
 #playerSplit{flex:none;width:5px;cursor:col-resize;background:var(--line)}
 #playerSplit:hover,#playerSplit.drag{background:var(--accent)}
 html[data-view="player"] #main{flex:none;width:var(--chatW,380px);min-width:260px}
+
+.pdock{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
+.pdock[hidden]{display:none}
+.pdock header{flex:none;display:flex;align-items:center;gap:8px;padding:4px 10px;font-size:12px;border-bottom:1px solid var(--line);background:var(--bg2)}
+.pdock header .cnt{margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums}
+.pdock header .cnt.hot{color:#fff;background:var(--red);border-radius:9px;padding:0 7px}
+.pdock .pbody{flex:1;min-height:0;overflow-y:auto;padding:2px 0;font-size:12.5px}
+.pdsplit{flex:none;width:5px;cursor:col-resize;background:var(--line)}
+.pdsplit:hover,.pdsplit.drag{background:var(--accent)}
+.pi{padding:4px 10px;border-bottom:1px solid var(--line);line-height:1.4;overflow-wrap:anywhere}
+.pi .t{color:var(--dim);margin-right:6px;font-size:11px}
+.pi .who{font-weight:600}
+.pi .why{display:block;color:var(--dim);font-size:11.5px}
+.pi .btns{display:flex;gap:6px;margin-top:3px}
+.pi .btns button{border:1px solid var(--line);background:var(--bg2);border-radius:6px;padding:1px 9px;font-size:12px}
+.pi .btns .ok:hover{background:var(--green,#2ea043);color:#fff}
+.pi .btns .no:hover{background:var(--red);color:#fff}
+.pi.done{opacity:.55}
+.pi.k-raid{color:#2ea043}
+.pi.k-sub,.pi.k-gift{color:var(--accent)}
+.pi.k-cheer{color:#b8860b}
+.pnote{padding:8px 10px;color:var(--dim);font-size:12px}
+.pnote.err{color:var(--red)}

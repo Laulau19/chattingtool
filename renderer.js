@@ -436,6 +436,7 @@ function addMessage(ch, m) {
     addBtn('10 Min', () => mod.timeout(ch, m.uid, 600), 'mod-btn');
     addBtn('Bann', () => mod.ban(ch, m.uid), 'mod-btn danger');
   }
+  else if (m.id && ch.me.mod && S.user && m.login === S.user.login) addBtn('Löschen', () => mod.del(ch, m.id), 'mod-btn');
   if (acts.childElementCount) row.append(acts);
   ch.chatters.add(m.login);
   if (m.hist) { row.classList.add('hist'); return row; }
@@ -959,6 +960,9 @@ function openUserMenu(e, ch, m) {
     add('Bannen', () => mod.ban(ch, m.uid), true);
     add('Entbannen', () => mod.unban(ch, m.uid));
     if (m.id) add('Nachricht löschen', () => mod.del(ch, m.id));
+  } else if (ch.me.mod && m.id && S.user && m.login === S.user.login) {
+    menu.append(document.createElement('hr'));
+    add('Eigene Nachricht löschen', () => mod.del(ch, m.id));
   }
   menu.hidden = false;
   const w = menu.offsetWidth, h = menu.offsetHeight;
@@ -996,6 +1000,8 @@ function renderSuggest() {
     box.append(d);
   });
   box.hidden = false;
+  const sel = box.querySelector('.sel');
+  if (sel) sel.scrollIntoView({ block: 'nearest' });
 }
 function openSuggest() {
   const inp = $('#input'), ch = cur();
@@ -1195,7 +1201,7 @@ function pushFeed(ch, kind, item) {
   if (S.active === ch.name) renderPD(kind);
 }
 const pdShown = () => S.prefs.viewMode === 'player' && PD.some((k) => S.prefs.pdOn[k]) && !!S.user && !!cur() && !!cur().me && !!cur().me.mod;
-const fmtSecs = (s) => fmtDur(Math.max(10, Math.round(s / 10) * 10));
+const fmtSecs = (s) => { s = Math.max(1, Math.round(s)); return s < 60 || s % 60 ? s + ' Sek' : fmtDur(s); };
 
 function noticeFeed(ch, m) {
   const id = m.tags['msg-id'], text = m.tags['system-msg'];
@@ -1206,14 +1212,14 @@ function noticeFeed(ch, m) {
   else if (id === 'raid') kind = 'raid';
   if (kind) pushFeed(ch, 'activity', { kind, text });
 }
-function fmtModAction(e) {
+function fmtModAction(e, ts) {
   let a = e.action || '';
   if (a.startsWith('shared_chat_')) a = a.slice(12);
   const o = e[a] || e['shared_chat_' + a] || {}, t = o.user_login || o.user_name || '';
   const why = o.reason ? ' (' + o.reason + ')' : '';
   switch (a) {
     case 'ban': return `bannte ${t}${why}`;
-    case 'timeout': return `Timeout für ${t}${o.expires_at ? ' · ' + fmtSecs((Date.parse(o.expires_at) - Date.now()) / 1000) : ''}${why}`;
+    case 'timeout': return `Timeout für ${t}${o.expires_at ? ' · ' + fmtSecs((Date.parse(o.expires_at) - (Date.parse(ts) || Date.now())) / 1000) : ''}${why}`;
     case 'unban': return `entbannte ${t}`;
     case 'untimeout': return `hob den Timeout von ${t} auf`;
     case 'delete': return `löschte Nachricht von ${t}: „${(o.message_body || '').slice(0, 120)}“`;
@@ -1247,6 +1253,7 @@ function fmtModAction(e) {
 
 function pdRow(kind, it) {
   const row = el('div', 'pi');
+  if (kind === 'automod' && it.status === 'pending') row.classList.add('new');
   row.append(el('span', 't', fmtTime(it.ts)));
   if (kind === 'automod') {
     row.append(el('span', 'who', it.name + ': '), document.createTextNode(it.text));
@@ -1355,7 +1362,7 @@ function esConnect(url) {
       const ch = esWanted(); if (ch) esSubscribe(ch);
     } else if (t === 'session_keepalive') esKeep(ES.kaSec);
     else if (t === 'session_reconnect') { esKeep(ES.kaSec); esConnect(p.session.reconnect_url); }
-    else if (t === 'notification') { esKeep(ES.kaSec); esEvent(p.subscription.type, p.event || {}); }
+    else if (t === 'notification') { esKeep(ES.kaSec); esEvent(p.subscription.type, p.event || {}, m.metadata.message_timestamp); }
   };
   ws.onclose = () => {
     if (ES.ws !== ws) return;
@@ -1387,7 +1394,7 @@ async function esSubscribe(ch) {
   }
   if (S.active === ch.name) renderPD();
 }
-function esEvent(type, e) {
+function esEvent(type, e, ts) {
   const ch = S.channels.get((e.broadcaster_user_login || '').toLowerCase());
   if (!ch) return;
   if (type === 'automod.message.hold') {
@@ -1403,7 +1410,7 @@ function esEvent(type, e) {
     const it = feedOf(ch).automod.get(e.message_id);
     if (it) { it.status = e.status === 'approved' ? 'approved' : 'denied'; it.by = e.moderator_user_login; if (S.active === ch.name) renderPD('automod'); }
   } else if (type === 'channel.moderate') {
-    pushFeed(ch, 'actions', { mod: e.moderator_user_name || e.moderator_user_login, text: fmtModAction(e) });
+    pushFeed(ch, 'actions', { mod: e.moderator_user_name || e.moderator_user_login, text: fmtModAction(e, ts) });
   } else if (type === 'channel.follow') {
     pushFeed(ch, 'activity', { kind: 'follow', text: (e.user_name || e.user_login) + ' folgt jetzt.' });
   }

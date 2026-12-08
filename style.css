@@ -407,3 +407,6 @@ html[data-view="player"] #settings .card{width:100%;max-width:none;height:100%;m
 #pdSplitH:hover::after,#pdSplitH.drag::after{background:var(--accent)}
 #pdSplitH:hover,#pdSplitH.drag{background:var(--bg)}
 .pi .btns button{border-radius:8px}
+
+#playerDrag{flex:none;height:16px;background:#000;-webkit-app-region:drag}
+.pi.new{background:rgba(255,59,48,.16);box-shadow:inset 3px 0 0 var(--red,#ff3b30)}

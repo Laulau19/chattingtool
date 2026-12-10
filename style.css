@@ -418,3 +418,28 @@ html[data-view="player"] #settings .card{width:100%;max-width:none;height:100%;m
 .ic.hic{color:var(--text);margin-right:0}
 .ic.bad{color:var(--red,#ff3b30)}.ic.warn{color:#d98a00}.ic.good{color:#2ea043}
 .ic.k-follow{color:#e0457b}.ic.k-sub,.ic.k-gift{color:var(--accent)}.ic.k-raid{color:#2ea043}.ic.k-cheer{color:#b8860b}
+
+#playerDrag{display:none}
+.pi .btns button.ok{background:#2ea043;border-color:#2ea043;color:#fff}
+.pi .btns button.no{background:#e5484d;border-color:#e5484d;color:#fff}
+.pi .btns button.ok:hover{background:#3fb950}
+.pi .btns button.no:hover{background:#f2555a}
+/* besondere Nachrichten wie bei Twitch */
+.msg.sp{padding-top:4px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.spLabel{font-size:.78em;font-weight:600;color:var(--dim);margin:0 0 2px}
+.msg.sp-hl{border-left-color:var(--purple);background:color-mix(in srgb,var(--purple) 18%,transparent)}
+.msg.sp-hl .spLabel{color:var(--purple)}
+.msg.sp-reward{border-left-color:#e0457b;background:color-mix(in srgb,#e0457b 14%,transparent)}
+.msg.sp-reward .spLabel{color:#e0457b}
+.msg.sp-cheer{border-left-color:#b8860b;background:color-mix(in srgb,#b8860b 14%,transparent)}
+.msg.sp-cheer .spLabel{color:#b8860b}
+.msg.sp-ann{border-left-width:4px}
+.msg.sp-blue{border-left-color:#3b82f6;background:color-mix(in srgb,#3b82f6 14%,transparent)}.msg.sp-blue .spLabel{color:#3b82f6}
+.msg.sp-green{border-left-color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}.msg.sp-green .spLabel{color:var(--green)}
+.msg.sp-orange{border-left-color:#f59e0b;background:color-mix(in srgb,#f59e0b 14%,transparent)}.msg.sp-orange .spLabel{color:#f59e0b}
+.msg.sp-purple{border-left-color:var(--purple);background:color-mix(in srgb,var(--purple) 16%,transparent)}.msg.sp-purple .spLabel{color:var(--purple)}
+.sys.subn{background:color-mix(in srgb,var(--purple) 14%,transparent);box-shadow:inset 3px 0 var(--purple);color:var(--text);padding-top:4px;padding-bottom:4px}
+.sys.special{color:var(--text);padding-top:4px;padding-bottom:4px}
+.sys.shout{background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:inset 3px 0 var(--accent)}
+.sys.reward{background:color-mix(in srgb,#e0457b 14%,transparent);box-shadow:inset 3px 0 #e0457b}
+.ic.k-shout{color:var(--accent)}.ic.k-reward{color:#e0457b}

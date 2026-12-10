@@ -393,6 +393,7 @@ function addMessage(ch, m) {
     rl.addEventListener('click', () => jumpTo(ch, m.reply.id));
     row.append(rl);
   }
+  if (m.special) { row.classList.add(...m.special.cls.split(' ')); row.append(el('div', 'spLabel', m.special.label)); }
   row.append(el('span', 'time', fmtTime(m.ts)));
   if (m.first) row.append(el('span', 'firstTag', 'Erste Nachricht'));
   const foreign = !!(m.srcRoom && m.srcRoom !== ch.id);
@@ -699,6 +700,18 @@ function connect() {
     setTimeout(() => { if (S.ws === ws) connect(); }, Math.min(30000, 1000 * 2 ** S.retry++));
   };
 }
+function specialOf(t) {
+  const id = t['msg-id'];
+  if (id === 'announcement') return { label: 'Ankündigung', cls: 'sp sp-ann sp-' + String(t['msg-param-color'] || 'primary').toLowerCase() };
+  if (id === 'highlighted-message') return { label: 'Hervorgehobene Nachricht', cls: 'sp sp-hl' };
+  if (t['custom-reward-id']) return { label: 'Kanalbelohnung eingelöst', cls: 'sp sp-reward' };
+  if (id === 'animated-message') return { label: 'Animierte Nachricht', cls: 'sp sp-hl' };
+  if (id === 'gigantified-emote-message') return { label: 'Riesen-Emote', cls: 'sp sp-hl' };
+  if (id === 'skip-subs-mode-message') return { label: 'Subs-Modus übersprungen', cls: 'sp sp-hl' };
+  if (id === 'user-intro') return { label: 'Vorstellung', cls: 'sp sp-hl' };
+  if (Number(t.bits) > 0) return { label: t.bits + ' Bits', cls: 'sp sp-cheer' };
+  return null;
+}
 function msgFromIrc(m, loginOverride) {
   const t = m.tags, login = loginOverride || m.prefix.split('!')[0];
   return {
@@ -706,7 +719,7 @@ function msgFromIrc(m, loginOverride) {
     color: t.color, text: m.trailing || '', emotes: t.emotes, badges: t.badges,
     srcRoom: t['source-room-id'] || null,
     srcBadges: t['source-badges'], badgeInfo: t['badge-info'], srcBadgeInfo: t['source-badge-info'],
-    ts: Number(t['tmi-sent-ts']) || Date.now(), first: t['first-msg'] === '1',
+    ts: Number(t['tmi-sent-ts']) || Date.now(), first: t['first-msg'] === '1', special: specialOf(t),
     reply: t['reply-parent-msg-id'] ? {
       id: t['reply-parent-msg-id'], login: t['reply-parent-user-login'],
       name: t['reply-parent-display-name'], body: t['reply-parent-msg-body']
@@ -748,7 +761,7 @@ function handleLine(line) {
       break;
     case 'USERNOTICE':
       if (!ch) break;
-      if (m.tags['system-msg']) { addSystem(ch, m.tags['system-msg'], m.tags['msg-id'] === 'raid' ? 'raid' : ''); noticeFeed(ch, m); }
+      if (m.tags['system-msg']) { addSystem(ch, m.tags['system-msg'], m.tags['msg-id'] === 'raid' ? 'raid' : 'subn'); noticeFeed(ch, m); }
       if (m.trailing) addMessage(ch, msgFromIrc(m, m.tags.login || 'unbekannt'));
       break;
     case 'CLEARCHAT':
@@ -1211,6 +1224,8 @@ const IC = {
   gift: '<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
   users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   diamond: '<path d="M6 3h12l4 6-10 13L2 9z"/>',
+  megaphone: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>',
+  award: '<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
   xbox: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/>'
 };
 function icon(name, cls) {
@@ -1224,7 +1239,7 @@ const ACTION_ICON = {
   raid: ['users', 'good'], unraid: ['users', ''], clear: ['xbox', 'bad'], approve_unban_request: ['check', 'good'], deny_unban_request: ['ban', 'bad'],
   add_blocked_term: ['shield', ''], remove_blocked_term: ['shield', ''], add_permitted_term: ['shield', ''], remove_permitted_term: ['shield', '']
 };
-const ACT_ICON = { follow: 'heart', sub: 'star', gift: 'gift', raid: 'users', cheer: 'diamond' };
+const ACT_ICON = { shout: 'megaphone', reward: 'award', follow: 'heart', sub: 'star', gift: 'gift', raid: 'users', cheer: 'diamond' };
 const feedOf = (ch) => ch.feed || (ch.feed = { automod: new Map(), activity: [], actions: [], err: {} });
 function pushFeed(ch, kind, item) {
   const a = feedOf(ch)[kind];
@@ -1295,7 +1310,7 @@ function pdRow(kind, it) {
     row.append(el('span', 'why', it.why));
     if (it.status === 'pending') {
       const b = el('div', 'btns');
-      for (const [cls, label, action] of [['ok', 'Zulassen', 'ALLOW'], ['no', 'Ablehnen', 'DENY']]) {
+      for (const [cls, label, action] of [['ok', 'Annehmen', 'ALLOW'], ['no', 'Ablehnen', 'DENY']]) {
         const x = el('button', cls, label); x.type = 'button';
         x.addEventListener('click', () => resolveAutomod(it, action));
         b.append(x);
@@ -1360,11 +1375,14 @@ const ES_TYPES = [
     ['moderator:read:unban_requests', 'moderator:manage:unban_requests'], ['moderator:read:banned_users', 'moderator:manage:banned_users'],
     ['moderator:read:chat_messages', 'moderator:manage:chat_messages'], ['moderator:read:warnings', 'moderator:manage:warnings'],
     ['moderator:read:moderators'], ['moderator:read:vips']] },
-  { type: 'channel.follow', v: '2', dock: 'activity', scope: [['moderator:read:followers']] }
+  { type: 'channel.follow', v: '2', dock: 'activity', scope: [['moderator:read:followers']] },
+  { type: 'channel.shoutout.create', v: '1', dock: 'chat', scope: [['moderator:read:shoutouts', 'moderator:manage:shoutouts']] },
+  { type: 'channel.shoutout.receive', v: '1', dock: 'chat', scope: [['moderator:read:shoutouts', 'moderator:manage:shoutouts']] },
+  { type: 'channel.channel_points_custom_reward_redemption.add', v: '1', dock: 'chat', own: true, scope: [['channel:read:redemptions', 'channel:manage:redemptions']] }
 ];
 const RELOGIN = 'Berechtigung fehlt. Bitte in den Einstellungen abmelden und neu anmelden.';
-const subKey = (ch) => ch.name + PD.map((k) => (S.prefs.pdOn[k] ? 1 : 0)).join('');
-function esWanted() { return pdShown() ? cur() : null; }
+const subKey = (ch) => ch.name + (pdShown() ? PD.map((k) => (S.prefs.pdOn[k] ? 1 : 0)).join('') : 'x');
+function esWanted() { const ch = cur(); return S.user && ch && ch.id && ch.me && ch.me.mod ? ch : null; }
 function esSync() {
   const ch = esWanted();
   if (!ch) { esClose(); return; }
@@ -1414,8 +1432,8 @@ async function esSubscribe(ch) {
   old.forEach((id) => helix('DELETE', '/eventsub/subscriptions', { id }).catch(() => {}));
   const f = feedOf(ch); f.err = {};
   for (const t of ES_TYPES) {
-    if (!S.prefs.pdOn[t.dock]) continue;
-    if (S.scopes && S.scopes.length && !t.scope.every((anyOf) => anyOf.some((s) => S.scopes.includes(s)))) { f.err[t.dock] = RELOGIN; continue; }
+    if (t.dock === 'chat' ? (t.own && ch.id !== S.user.id) : !(pdShown() && S.prefs.pdOn[t.dock])) continue;
+    if (S.scopes && S.scopes.length && !t.scope.every((anyOf) => anyOf.some((s) => S.scopes.includes(s)))) { if (t.dock !== 'chat') f.err[t.dock] = RELOGIN; continue; }
     try {
       const r = await helix('POST', '/eventsub/subscriptions', null, {
         type: t.type, version: t.v,
@@ -1424,7 +1442,7 @@ async function esSubscribe(ch) {
       });
       const id = r && r.data && r.data[0] && r.data[0].id;
       if (id) { if (gen === ES.gen) ES.ids.push(id); else helix('DELETE', '/eventsub/subscriptions', { id }).catch(() => {}); }
-    } catch (e) { f.err[t.dock] = 'Nicht verfügbar: ' + e.message; }
+    } catch (e) { if (t.dock !== 'chat') f.err[t.dock] = 'Nicht verfügbar: ' + e.message; }
     if (gen !== ES.gen) return;
   }
   if (S.active === ch.name) renderPD();
@@ -1446,6 +1464,19 @@ function esEvent(type, e, ts) {
     if (it) { it.status = e.status === 'approved' ? 'approved' : 'denied'; it.by = e.moderator_user_login; if (S.active === ch.name) renderPD('automod'); }
   } else if (type === 'channel.moderate') {
     pushFeed(ch, 'actions', { act: (e.action || '').replace(/^shared_chat_/, ''), mod: e.moderator_user_name || e.moderator_user_login, text: fmtModAction(e, ts) });
+  } else if (type === 'channel.shoutout.create') {
+    const txt = `${e.moderator_user_name} hat einen Shoutout an ${e.to_broadcaster_user_name} gegeben${e.viewer_count != null ? ' (' + e.viewer_count + ' Zuschauer)' : ''}.`;
+    addSystem(ch, txt, 'special shout');
+    pushFeed(ch, 'activity', { kind: 'shout', text: txt });
+  } else if (type === 'channel.shoutout.receive') {
+    const txt = `${e.from_broadcaster_user_name} hat euch einen Shoutout gegeben${e.viewer_count != null ? ' (' + e.viewer_count + ' Zuschauer)' : ''}.`;
+    addSystem(ch, txt, 'special shout');
+    pushFeed(ch, 'activity', { kind: 'shout', text: txt });
+  } else if (type === 'channel.channel_points_custom_reward_redemption.add') {
+    const rw = e.reward || {};
+    const txt = `${e.user_name} hat „${rw.title || 'Belohnung'}“ eingelöst (${rw.cost || 0} Punkte)${e.user_input ? ': ' + e.user_input : ''}`;
+    addSystem(ch, txt, 'special reward');
+    pushFeed(ch, 'activity', { kind: 'reward', text: txt });
   } else if (type === 'channel.follow') {
     pushFeed(ch, 'activity', { kind: 'follow', text: (e.user_name || e.user_login) + ' folgt jetzt.' });
   }
@@ -2134,7 +2165,7 @@ function setPause(v) {
   $('#pausePill').hidden = !v;
   if (!v) {
     const ch = cur();
-    if (ch && ch.stick) { ch.box.scrollTop = ch.box.scrollHeight; $('#jump').hidden = true; }
+    if (ch) { ch.stick = true; ch.box.scrollTop = ch.box.scrollHeight; $('#jump').hidden = true; }
   }
 }
 function captureKey() {

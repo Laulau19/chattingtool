@@ -39,6 +39,8 @@ const SCOPES = [
   'channel:manage:polls',
   'channel:manage:predictions',
   'moderator:manage:automod',
+  'moderator:read:shoutouts',
+  'channel:read:redemptions',
   'moderator:read:blocked_terms',
   'moderator:read:unban_requests'
 ].join(' ');

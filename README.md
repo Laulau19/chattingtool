@@ -76,6 +76,9 @@ Nur in Kanälen, in denen du Moderator bist. Jedes Dock lässt sich in den Einst
 
 Die Docks laufen über Twitch-EventSub und gelten für den gerade aktiven Kanal; angezeigt wird nur, was seit dem Öffnen passiert ist. **Wichtig:** Für AutoMod und Mod-Aktionen braucht die App neue Berechtigungen. Nach dem Update einmal in den Einstellungen abmelden und neu anmelden.
 
+### Besondere Nachrichten
+Ankündigungen (mit Farbe), hervorgehobene Nachrichten, Nachrichten mit Kanalbelohnung, Bits, Abos und Raids werden farbig markiert. Shoutouts erscheinen im Chat und im Aktivitätsfeed, wenn du Mod bist. Eingelöste Kanalpunkte-Belohnungen sieht nur der Streamer selbst (Twitch-Vorgabe); als Mod siehst du nur Belohnungen mit Text. Für Shoutouts und Belohnungen einmal abmelden und neu anmelden.
+
 ## Entwickeln
     npm install
     npm start

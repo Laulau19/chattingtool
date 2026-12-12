@@ -55,7 +55,7 @@ const S = {
   cfg: {}, token: null, user: null, clientId: '',
   channels: new Map(), active: null,
   ws: null, joined: false, retry: 0,
-  globalEmotes: new Map(), badges: new Map(), badgesP: null, roomBadges: new Map(), srcPending: new Set(),
+  globalEmotes: new Map(), personal: new Map(), badges: new Map(), badgesP: null, roomBadges: new Map(), srcPending: new Set(),
   sent: [], sentIdx: 0,
   prefs: normPrefs({}),
   mentionRe: null, selfRe: null, keywordRe: null, pauseHeld: false
@@ -220,6 +220,38 @@ async function loadGlobalEmotes() {
     if (map.size) { S.globalEmotes = map; rebuildAll(); }
   } catch { /* offline */ }
 }
+/* 7TV Personal Emotes: pro Chatter einmal nachschlagen und zwischenspeichern */
+const PQ = { queue: [], active: 0, seen: new Set() };
+function ensurePersonal(uid) {
+  if (PQ.seen.has(uid)) return;
+  PQ.seen.add(uid);
+  PQ.queue.push(uid);
+  pumpPersonal();
+}
+function pumpPersonal() {
+  while (PQ.active < 3 && PQ.queue.length) {
+    const uid = PQ.queue.shift();
+    PQ.active++;
+    loadPersonal(uid).catch(() => {}).finally(() => { PQ.active--; setTimeout(pumpPersonal, 250); });
+  }
+}
+async function loadPersonal(uid) {
+  const r = await fetch('https://7tv.io/v3/users/twitch/' + encodeURIComponent(uid));
+  if (!r.ok) return;
+  const j = await r.json();
+  const sets = ((j.user && j.user.emote_sets) || j.emote_sets || []).filter((s) => s && ((s.flags || 0) & 4) !== 0);
+  if (!sets.length) return;
+  const map = new Map();
+  for (const s of sets) {
+    const rs = await fetch('https://7tv.io/v3/emote-sets/' + encodeURIComponent(s.id));
+    if (!rs.ok) continue;
+    const js = await rs.json();
+    for (const e of js.emotes || []) if (ok7(e)) map.set(e.name, mk7(e));
+  }
+  if (!map.size) return;
+  S.personal.set(uid, map);
+  for (const c of S.channels.values()) rebuildRows(c, (d) => d.uid === uid);
+}
 async function loadChannelEmotes(ch) {
   try {
     const r = await fetch('https://7tv.io/v3/users/twitch/' + ch.id);
@@ -232,7 +264,10 @@ async function loadChannelEmotes(ch) {
     addSystem(ch, `${ch.emotes.size} 7TV-Emotes geladen.`);
   } catch { /* ignore */ }
 }
-const fillBadges = (map, j) => j.data.forEach((s) => s.versions.forEach((v) => map.set(s.set_id + '/' + v.id, v.image_url_2x)));
+const fillBadges = (map, j) => j.data.forEach((s) => s.versions.forEach((v) => {
+  map.set(s.set_id + '/' + v.id, v.image_url_2x);
+  map.set(s.set_id + '/' + v.id + '#t', [v.title || '', v.description || '']);
+}));
 function loadGlobalBadges() {
   if (!S.badgesP) {
     S.badgesP = helix('GET', '/chat/badges/global').then((g) => { fillBadges(S.badges, g); })
@@ -254,21 +289,55 @@ function loadRoomBadges(roomId) {
     .then((j) => { fillBadges(map, j); for (const c of S.channels.values()) rebuildRows(c, (d) => d.srcRoom === roomId); })
     .catch(() => S.roomBadges.delete(roomId));
 }
-function fillBadgeSpan(ch, bw, str, srcRoom) {
+const BADGE_DE = { broadcaster: 'Streamer', moderator: 'Moderator', vip: 'VIP', staff: 'Twitch-Mitarbeiter', admin: 'Admin', partner: 'Verifiziert', turbo: 'Turbo', premium: 'Prime Gaming', 'sub-gifter': 'Sub-Schenker', 'sub-gift-leader': 'Top-Schenker', 'bits-leader': 'Bits-Rangliste', 'artist-badge': 'Künstler', 'founder': 'Gründer', predictions: 'Vorhersage', 'no_audio': 'Kein Ton', 'no_video': 'Kein Video' };
+function badgeText(key, info, binfo) {
+  const set = key.split('/')[0], ver = key.split('/')[1];
+  let title = info[0] || set, desc = info[1] || '';
+  const months = (binfo || '').split(',').map((p) => p.split('/')).find((p) => p[0] === 'subscriber' || p[0] === 'founder');
+  if (set === 'subscriber' || set === 'founder') {
+    const mo = months ? Number(months[1]) : 0;
+    title = (set === 'founder' ? 'Gründer' : 'Abonnent') + (mo ? ' · ' + mo + (mo === 1 ? ' Monat' : ' Monate') : '');
+    desc = '';
+  } else if (BADGE_DE[set]) { title = BADGE_DE[set]; }
+  else if (set === 'bits') { title = ver + ' Bits'; }
+  return [title, desc];
+}
+function fillBadgeSpan(ch, bw, str, srcRoom, binfo) {
   bw.replaceChildren();
   const room = srcRoom ? S.roomBadges.get(srcRoom) : ch.badges;
   for (const b of (str || '').split(',').filter(Boolean)) {
     const u = (room && room.get(b)) || S.badges.get(b);
-    if (u) { const i = el('img', 'badge'); i.src = u; i.alt = ''; bw.append(i); }
+    if (u) {
+      const i = el('img', 'badge'); i.src = u; i.alt = '';
+      const t = badgeText(b, (room && room.get(b + '#t')) || S.badges.get(b + '#t') || [], binfo);
+      i.dataset.btitle = t[0]; i.dataset.bdesc = t[1];
+      bw.append(i);
+    }
   }
+}
+function bindBadgeTip() {
+  const tip = el('div'); tip.id = 'badgeTip'; tip.hidden = true;
+  const img = el('img'), tt = el('div', 'bt-title'), dd = el('div', 'bt-desc');
+  tip.append(img, tt, dd);
+  document.body.append(tip);
+  document.addEventListener('mouseover', (e) => {
+    const b = e.target.closest && e.target.closest('img.badge');
+    if (!b || !b.dataset.btitle) return;
+    img.src = b.src; tt.textContent = b.dataset.btitle; dd.textContent = b.dataset.bdesc || ''; dd.hidden = !b.dataset.bdesc;
+    tip.hidden = false;
+    const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = (r.top - h - 8 < 4 ? r.bottom + 8 : r.top - h - 8) + 'px';
+  });
+  document.addEventListener('mouseout', (e) => { if (e.target.closest && e.target.closest('img.badge')) tip.hidden = true; });
 }
 function rebuildRows(ch, pred) {
   ch.box.querySelectorAll('.msg').forEach((row) => {
     const d = row._d;
     if (!d || (pred && !pred(d))) return;
     const bw = row.querySelector('.badges'), body = row.querySelector('.body');
-    if (bw) fillBadgeSpan(ch, bw, d.badges, d.srcRoom);
-    if (body) body.replaceChildren(buildContent(ch, d.text, d.emotes));
+    if (bw) fillBadgeSpan(ch, bw, d.badges, d.srcRoom, d.badgeInfo);
+    if (body) body.replaceChildren(buildContent(ch, d.text, d.emotes, d.uid));
   });
 }
 function rebuildAll() { for (const c of S.channels.values()) rebuildRows(c); }
@@ -312,8 +381,9 @@ function shiftEmotes(tag, n) {
   }
   return out.join('/');
 }
-function buildContent(ch, text, emotesTag) {
+function buildContent(ch, text, emotesTag, uid) {
   const chars = Array.from(text), ranges = [], frag = document.createDocumentFragment();
+  const personal = uid && S.personal.get(uid);
   if (emotesTag) {
     for (const part of emotesTag.split('/')) {
       const [id, pos] = part.split(':');
@@ -322,23 +392,42 @@ function buildContent(ch, text, emotesTag) {
     }
     ranges.sort((x, y) => x.a - y.a);
   }
+  let base = null; // letztes Emote, auf das ein Zero-Width-Emote gelegt werden kann
+  const addEmote = (img, zw) => {
+    if (zw && base && base.parentNode === frag) {
+      while (frag.lastChild !== base && frag.lastChild && frag.lastChild.nodeType === 3 && !frag.lastChild.textContent.trim()) frag.lastChild.remove();
+      if (frag.lastChild === base) {
+        let stack = base;
+        if (!base.classList.contains('zwstack')) {
+          stack = el('span', 'zwstack');
+          frag.replaceChild(stack, base);
+          stack.append(base);
+        }
+        stack.append(img);
+        base = stack;
+        return;
+      }
+    }
+    frag.append(img);
+    base = zw ? null : img;
+  };
   const pushText = (s) => s.split(/(\s+)/).forEach((w) => {
     if (!w) return;
     const clean = w.replace(INVIS, '');
     if (!clean) return;
-    const e = ch.emotes.get(clean) || S.globalEmotes.get(clean);
-    if (e) frag.append(makeEmote(e.url, e.name, e.zw, tvAlts(e.url)));
+    const e = (personal && personal.get(clean)) || ch.emotes.get(clean) || S.globalEmotes.get(clean);
+    if (e) addEmote(makeEmote(e.url, e.name, e.zw, tvAlts(e.url)), e.zw);
     else if (/^https?:\/\/\S+$/i.test(clean)) {
       const a = el('a', null, clean); a.href = clean;
       a.addEventListener('click', (ev) => { ev.preventDefault(); api.openExternal(clean); });
-      frag.append(a);
-    } else frag.append(document.createTextNode(clean === w ? w : clean));
+      frag.append(a); base = null;
+    } else { frag.append(document.createTextNode(clean === w ? w : clean)); if (clean.trim()) base = null; }
   });
   let i = 0;
   for (const r of ranges) {
     if (r.a < i || r.a >= chars.length) continue;
     if (r.a > i) pushText(chars.slice(i, r.a).join(''));
-    frag.append(makeEmote(`https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(r.id)}/default/dark/2.0`, chars.slice(r.a, r.b + 1).join(''), false, twAlts(r.id)));
+    addEmote(makeEmote(`https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(r.id)}/default/dark/2.0`, chars.slice(r.a, r.b + 1).join(''), false, twAlts(r.id)), false);
     i = r.b + 1;
   }
   if (i < chars.length) pushText(chars.slice(i).join(''));
@@ -407,7 +496,7 @@ function addMessage(ch, m) {
     if (foreign) loadRoomBadges(m.srcRoom);
   }
   const bw = el('span', 'badges');
-  fillBadgeSpan(ch, bw, badgesStr, foreign ? m.srcRoom : null);
+  fillBadgeSpan(ch, bw, badgesStr, foreign ? m.srcRoom : null, foreign ? m.srcBadgeInfo : m.badgeInfo);
   row.append(bw);
   const color = fixColor(m.color, m.login);
   const name = el('button', 'name', m.name);
@@ -420,9 +509,10 @@ function addMessage(ch, m) {
   row.append(document.createTextNode(action ? ' ' : ': '));
   const body = el('span', 'body');
   if (action) body.style.color = color;
-  body.append(buildContent(ch, text, emotesTag));
+  body.append(buildContent(ch, text, emotesTag, m.uid));
+  if (m.uid && !m.self) ensurePersonal(m.uid);
   row.append(body);
-  row._d = { text, emotes: emotesTag, badges: badgesStr, srcRoom: foreign ? m.srcRoom : null };
+  row._d = { text, emotes: emotesTag, badges: badgesStr, srcRoom: foreign ? m.srcRoom : null, uid: m.uid, badgeInfo: foreign ? m.srcBadgeInfo : m.badgeInfo };
   row._raw = m.raw || '';
   body.addEventListener('contextmenu', (e) => openMsgMenu(e, row, text, ch));
   let mention = false;
@@ -1032,6 +1122,10 @@ function openSuggest() {
     const starts = all.filter((e) => e.name.toLowerCase().startsWith(p));
     const inc = all.filter((e) => !e.name.toLowerCase().startsWith(p) && e.name.toLowerCase().includes(p));
     list = [...starts, ...inc].slice(0, 12).map((e) => ({ text: e.name, url: e.url }));
+    if (list.length < 12) {
+      const names = [...ch.chatters].filter((n) => n.startsWith(p)).slice(0, 12 - list.length).map((n) => ({ text: '@' + n }));
+      list = list.concat(names);
+    }
   }
   if (!list.length) return false;
   sg = { items: list, i: 0, start: pos - w.length, len: w.length, orig: w };
@@ -1337,6 +1431,7 @@ function renderPD(kind) {
   if (!ch) return;
   const f = feedOf(ch);
   if (f.err[kind]) body.append(el('div', 'pnote err', f.err[kind]));
+  else if (!ES.sid || ES.subbed !== subKey(ch)) body.append(el('div', 'pnote', 'Verbindung zu Twitch wird aufgebaut …'));
   let items = kind === 'automod' ? [...f.automod.values()].sort((a, b) => b.ts - a.ts) : f[kind];
   if (kind === 'automod') {
     const now = Date.now();
@@ -1413,6 +1508,7 @@ function esConnect(url) {
       if (reconnect) { ES.ws = ws; if (old) { try { old.close(); } catch { /* ignore */ } } return; }
       ES.sid = p.session.id; ES.retry = 0; ES.subbed = null; ES.ids = [];
       const ch = esWanted(); if (ch) esSubscribe(ch);
+      renderPD();
     } else if (t === 'session_keepalive') esKeep(ES.kaSec);
     else if (t === 'session_reconnect') { esKeep(ES.kaSec); esConnect(p.session.reconnect_url); }
     else if (t === 'notification') { esKeep(ES.kaSec); esEvent(p.subscription.type, p.event || {}, m.metadata.message_timestamp); }
@@ -1420,6 +1516,7 @@ function esConnect(url) {
   ws.onclose = () => {
     if (ES.ws !== ws) return;
     ES.ws = null; ES.sid = null; ES.ids = []; ES.subbed = null; clearTimeout(ES.ka);
+    renderPD();
     if (!esWanted()) return;
     ES.retry = Math.min(ES.retry + 1, 6);
     ES.timer = setTimeout(esSync, Math.min(30000, 1500 * 2 ** ES.retry));
@@ -1429,7 +1526,8 @@ function esConnect(url) {
 async function esSubscribe(ch) {
   const gen = ++ES.gen, sid = ES.sid, old = ES.ids;
   ES.ids = []; ES.subbed = subKey(ch);
-  old.forEach((id) => helix('DELETE', '/eventsub/subscriptions', { id }).catch(() => {}));
+  await Promise.all(old.map((id) => helix('DELETE', '/eventsub/subscriptions', { id }).catch(() => {})));
+  if (gen !== ES.gen) return;
   const f = feedOf(ch); f.err = {};
   for (const t of ES_TYPES) {
     if (t.dock === 'chat' ? (t.own && ch.id !== S.user.id) : !(pdShown() && S.prefs.pdOn[t.dock])) continue;
@@ -1442,7 +1540,7 @@ async function esSubscribe(ch) {
       });
       const id = r && r.data && r.data[0] && r.data[0].id;
       if (id) { if (gen === ES.gen) ES.ids.push(id); else helix('DELETE', '/eventsub/subscriptions', { id }).catch(() => {}); }
-    } catch (e) { if (t.dock !== 'chat') f.err[t.dock] = 'Nicht verfügbar: ' + e.message; }
+    } catch (e) { if (t.dock !== 'chat' && !/already exists|409/i.test(e.message)) f.err[t.dock] = 'Nicht verfügbar: ' + e.message; }
     if (gen !== ES.gen) return;
   }
   if (S.active === ch.name) renderPD();
@@ -2307,6 +2405,7 @@ function bindUpdates() {
   bindSettings();
   initPlayer();
   initPD();
+  bindBadgeTip();
   bindExtras();
   bindUpdates();
   applyPrefs();

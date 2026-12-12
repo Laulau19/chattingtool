@@ -79,6 +79,12 @@ Die Docks laufen über Twitch-EventSub und gelten für den gerade aktiven Kanal;
 ### Besondere Nachrichten
 Ankündigungen (mit Farbe), hervorgehobene Nachrichten, Nachrichten mit Kanalbelohnung, Bits, Abos und Raids werden farbig markiert. Shoutouts erscheinen im Chat und im Aktivitätsfeed, wenn du Mod bist. Eingelöste Kanalpunkte-Belohnungen sieht nur der Streamer selbst (Twitch-Vorgabe); als Mod siehst du nur Belohnungen mit Text. Für Shoutouts und Belohnungen einmal abmelden und neu anmelden.
 
+### 7TV und Badges
+- Zero-Width-Emotes von 7TV werden über das vorherige Emote gelegt, nicht daneben angezeigt.
+- 7TV-Personal-Emotes werden pro Chatter einmal bei 7TV nachgeschlagen und danach angezeigt.
+- Fährst du mit der Maus über ein Badge vor dem Namen, erscheint wie bei Twitch eine Karte mit Bild und Name (bei Abos mit Monaten).
+- Tab vervollständigt Emotes, Namen mit @ und auch Namen ohne @.
+
 ## Entwickeln
     npm install
     npm start

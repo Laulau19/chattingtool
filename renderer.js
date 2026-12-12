@@ -828,7 +828,7 @@ function handleLine(line) {
       break;
     case 'ROOMSTATE':
       if (!ch) break;
-      if (m.tags['room-id'] && !ch.id) { ch.id = m.tags['room-id']; Promise.allSettled([loadChannelEmotes(ch), loadBadges(ch)]).then(() => loadHistory(ch)); refreshInfo(ch); }
+      if (m.tags['room-id'] && !ch.id) { ch.id = m.tags['room-id']; if (S.active === ch.name) applyPD(); Promise.allSettled([loadChannelEmotes(ch), loadBadges(ch)]).then(() => loadHistory(ch)); refreshInfo(ch); }
       for (const k of ['slow', 'subs-only', 'emote-only', 'followers-only']) if (k in m.tags) ch.room[k] = m.tags[k];
       if (S.active === ch.name) updateToolbar();
       break;
@@ -1123,7 +1123,7 @@ function openSuggest() {
     const inc = all.filter((e) => !e.name.toLowerCase().startsWith(p) && e.name.toLowerCase().includes(p));
     list = [...starts, ...inc].slice(0, 12).map((e) => ({ text: e.name, url: e.url }));
     if (list.length < 12) {
-      const names = [...ch.chatters].filter((n) => n.startsWith(p)).slice(0, 12 - list.length).map((n) => ({ text: '@' + n }));
+      const names = [...ch.chatters].filter((n) => n.startsWith(p)).slice(0, 12 - list.length).map((n) => ({ text: n }));
       list = list.concat(names);
     }
   }
@@ -1481,6 +1481,7 @@ function esWanted() { const ch = cur(); return S.user && ch && ch.id && ch.me &&
 function esSync() {
   const ch = esWanted();
   if (!ch) { esClose(); return; }
+  if (ES.ws && !ES.sid && Date.now() - ES.connAt > 15000) esClose();
   if (!ES.ws) { esConnect(); return; }
   if (ES.sid && ES.subbed !== subKey(ch)) esSubscribe(ch);
 }
@@ -1498,6 +1499,7 @@ function esConnect(url) {
   let ws;
   try { ws = new WebSocket(url || 'wss://eventsub.wss.twitch.tv/ws'); } catch { return; }
   const reconnect = !!url, old = ES.ws;
+  if (!reconnect) ES.connAt = Date.now();
   if (!reconnect) ES.ws = ws;
   ws.onmessage = (ev) => {
     let m; try { m = JSON.parse(ev.data); } catch { return; }
@@ -1637,6 +1639,7 @@ function initPD() {
   $('#modbarChk').addEventListener('change', (e) => { S.prefs.modbar = e.target.checked; changePrefs(); });
   $('#pdReset').onclick = () => { S.prefs.pdW = { ...PD_DEF.w }; S.prefs.pdH = PD_DEF.h; changePrefs(); };
   setInterval(() => { if (pdShown() && S.prefs.pdOn.automod) renderPD('automod'); }, 15000);
+  setInterval(() => { esSync(); if (pdShown() && ES.sid) renderPD(); }, 5000);
 }
 
 function applyView() {

@@ -83,7 +83,7 @@ Ankündigungen (mit Farbe), hervorgehobene Nachrichten, Nachrichten mit Kanalbel
 - Zero-Width-Emotes von 7TV werden über das vorherige Emote gelegt, nicht daneben angezeigt.
 - 7TV-Personal-Emotes werden pro Chatter einmal bei 7TV nachgeschlagen und danach angezeigt.
 - Fährst du mit der Maus über ein Badge vor dem Namen, erscheint wie bei Twitch eine Karte mit Bild und Name (bei Abos mit Monaten).
-- Tab vervollständigt Emotes, Namen mit @ und auch Namen ohne @.
+- Tab vervollständigt Emotes, Namen ohne @.
 
 ## Entwickeln
     npm install

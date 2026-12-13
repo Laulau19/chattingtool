@@ -7,7 +7,7 @@ const el = (tag, cls, text) => {
   return e;
 };
 const PAL = ['#FF4D4D', '#FF8A3D', '#E6B800', '#4CD964', '#32ADE6', '#5E5CE6', '#BF5AF2', '#FF5C93', '#2EC4B6', '#A3D977'];
-const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true };
+const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true, hoverBar: true, hoverReply: true, hoverDel: true, hoverTo: true, hoverBan: true };
 const defButtons = () => [60, 600, 3600, 86400].map((secs) => ({ type: 'timeout', secs, reason: '', label: '' }))
   .concat([{ type: 'ban', reason: '', label: '' }, { type: 'unban', reason: '', label: '' }]);
 const defDocks = () => ({
@@ -43,6 +43,9 @@ function normPrefs(p) {
   if ((Number(p.layoutV) || 1) < 2 && d.account.edge === 'bottom') d.account.edge = 'composer';
   out.layoutV = 2;
   out.modbar = p.modbar !== false;
+  out.hoverBar = p.hoverBar !== false;
+  out.hoverReply = p.hoverReply !== false;
+  for (const k of ['hoverDel', 'hoverTo', 'hoverBan']) out[k] = p[k] !== undefined ? p[k] !== false : p.hoverMod !== false;
   out.viewMode = p.viewMode === 'player' ? 'player' : 'chat';
   out.playerChatW = Number.isFinite(p.playerChatW) ? clampN(p.playerChatW, 260, 900) : 380;
   out.pdOn = { automod: true, activity: true, actions: true, ...(p.pdOn || {}) };
@@ -209,7 +212,8 @@ function logout() {
 const mk7 = (e) => ({
   name: e.name,
   url: 'https:' + e.data.host.url + '/2x.webp',
-  zw: ((e.flags || 0) & 256) !== 0
+  // 7TV: im Set steht Zero-Width als Flag 1, am Emote selbst als Flag 256
+  zw: ((e.flags || 0) & 1) !== 0 || ((e.data.flags || 0) & 256) !== 0
 });
 const ok7 = (e) => e && e.data && e.data.host && typeof e.data.host.url === 'string' && e.data.host.url.startsWith('//cdn.7tv.app/');
 async function loadGlobalEmotes() {
@@ -521,13 +525,13 @@ function addMessage(ch, m) {
   if (!m.self && S.keywordRe && S.keywordRe.test(text)) row.classList.add('keyword');
   const acts = el('span', 'actions');
   const addBtn = (t, f, cls) => { const b = el('button', cls, t); b.type = 'button'; b.addEventListener('click', f); acts.append(b); };
-  if (m.id && S.user) addBtn('↩ Antworten', () => startReply(ch, m, text));
+  if (m.id && S.user) addBtn('↩ Antworten', () => startReply(ch, m, text), 'reply-btn');
   if (m.id && m.uid && (!S.user || m.login !== S.user.login)) {
-    addBtn('Löschen', () => mod.del(ch, m.id), 'mod-btn');
-    addBtn('10 Min', () => mod.timeout(ch, m.uid, 600), 'mod-btn');
-    addBtn('Bann', () => mod.ban(ch, m.uid), 'mod-btn danger');
+    addBtn('Löschen', () => mod.del(ch, m.id), 'mod-btn del-btn');
+    addBtn('10 Min', () => mod.timeout(ch, m.uid, 600), 'mod-btn to-btn');
+    addBtn('Bann', () => mod.ban(ch, m.uid), 'mod-btn ban-btn danger');
   }
-  else if (m.id && ch.me.mod && S.user && m.login === S.user.login) addBtn('Löschen', () => mod.del(ch, m.id), 'mod-btn');
+  else if (m.id && ch.me.mod && S.user && m.login === S.user.login) addBtn('Löschen', () => mod.del(ch, m.id), 'mod-btn del-btn');
   if (acts.childElementCount) row.append(acts);
   ch.chatters.add(m.login);
   if (m.hist) { row.classList.add('hist'); return row; }
@@ -1621,6 +1625,9 @@ function startPdSplit(s, a, b, e) {
   s.addEventListener('pointermove', move); s.addEventListener('pointerup', up);
 }
 function initPD() {
+  const clr = el('button', 'pdclear', '×'); clr.type = 'button'; clr.title = 'AutoMod-Liste leeren';
+  clr.addEventListener('click', () => { const ch = cur(); if (ch) { feedOf(ch).automod.clear(); renderPD('automod'); } });
+  $('#pd-automod header').append(clr);
   for (const [k, n] of [['actions', 'list'], ['activity', 'zap'], ['automod', 'shieldok']]) $('#pd-' + k + ' header').prepend(icon(n, 'hic'));
   const h = $('#pdSplitH');
   h.addEventListener('dblclick', () => { S.prefs.pdH = PD_DEF.h; applyPD(); savePrefs(); });
@@ -1636,6 +1643,7 @@ function initPD() {
   for (const k of PD) {
     $('#pdChk' + k[0].toUpperCase() + k.slice(1)).addEventListener('change', (e) => { S.prefs.pdOn[k] = e.target.checked; changePrefs(); });
   }
+  for (const [id, k] of [['hoverBarChk', 'hoverBar'], ['hoverReplyChk', 'hoverReply'], ['hoverDelChk', 'hoverDel'], ['hoverToChk', 'hoverTo'], ['hoverBanChk', 'hoverBan']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); });
   $('#modbarChk').addEventListener('change', (e) => { S.prefs.modbar = e.target.checked; changePrefs(); });
   $('#pdReset').onclick = () => { S.prefs.pdW = { ...PD_DEF.w }; S.prefs.pdH = PD_DEF.h; changePrefs(); };
   setInterval(() => { if (pdShown() && S.prefs.pdOn.automod) renderPD('automod'); }, 15000);
@@ -1643,6 +1651,7 @@ function initPD() {
 }
 
 function applyView() {
+  for (const [k, a] of [['hoverBar', 'hbar'], ['hoverReply', 'hreply'], ['hoverDel', 'hdel'], ['hoverTo', 'hto'], ['hoverBan', 'hban']]) document.documentElement.dataset[a] = S.prefs[k] === false ? 'off' : 'on';
   const player = S.prefs.viewMode === 'player', root = document.documentElement;
   if (player) root.dataset.view = 'player'; else delete root.dataset.view;
   root.style.setProperty('--chatW', S.prefs.playerChatW + 'px');
@@ -1714,6 +1723,11 @@ function renderSettings() {
   document.querySelectorAll('#segTheme button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.theme));
   document.querySelectorAll('#segView button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.viewMode));
   $('#modbarChk').checked = S.prefs.modbar !== false;
+  $('#hoverBarChk').checked = S.prefs.hoverBar !== false;
+  $('#hoverReplyChk').checked = S.prefs.hoverReply !== false;
+  $('#hoverDelChk').checked = S.prefs.hoverDel !== false;
+  $('#hoverToChk').checked = S.prefs.hoverTo !== false;
+  $('#hoverBanChk').checked = S.prefs.hoverBan !== false;
   for (const k of PD) $('#pdChk' + k[0].toUpperCase() + k.slice(1)).checked = !!S.prefs.pdOn[k];
   $('#fsRange').value = S.prefs.fontSize;
   $('#paintsChk').checked = S.prefs.paints;

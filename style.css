@@ -454,3 +454,9 @@ html[data-view="player"] #settings .card{width:100%;max-width:none;height:100%;m
 #badgeTip img{width:36px;height:36px;display:block;margin:0 auto 4px}
 #badgeTip .bt-title{font-weight:600;font-size:12.5px}
 #badgeTip .bt-desc{color:var(--dim);font-size:11.5px;margin-top:2px}
+
+html[data-hbar="off"] .actions{display:none!important}
+html[data-hreply="off"] .actions .reply-btn{display:none!important}
+html[data-hdel="off"] .actions .del-btn,html[data-hto="off"] .actions .to-btn,html[data-hban="off"] .actions .ban-btn{display:none!important}
+.pdock header .pdclear{margin-left:6px;border:0;background:none;color:var(--dim);font-size:16px;line-height:1;border-radius:6px;padding:0 6px;cursor:pointer}
+.pdock header .pdclear:hover{background:var(--red,#ff3b30);color:#fff}

@@ -464,3 +464,5 @@ html[data-hdel="off"] .actions .del-btn,html[data-hto="off"] .actions .to-btn,ht
 #setTabs{margin:0 0 12px}
 #setTabs button.on{background:var(--accent);color:#fff}
 #settings section[hidden]{display:none}
+
+html.modal *{-webkit-app-region:no-drag!important}

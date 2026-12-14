@@ -1661,15 +1661,7 @@ function showSetTab(t) {
   document.querySelectorAll('#settings section[data-tab]').forEach((s) => { s.hidden = s.dataset.tab !== t; });
   document.querySelectorAll('#setTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
 }
-function initModalDrag() {
-  // Ziehbereiche der Fensterleiste schlucken sonst Klicks auf Dialoge, die darüber liegen
-  const sync = () => document.documentElement.classList.toggle('modal', !$('#settings').hidden || !$('#overlay').hidden);
-  const mo = new MutationObserver(sync);
-  ['#settings', '#overlay'].forEach((s) => mo.observe($(s), { attributes: true, attributeFilter: ['hidden'] }));
-  sync();
-}
 function initPD() {
-  initModalDrag();
   document.querySelectorAll('#setTabs button').forEach((b) => b.addEventListener('click', () => showSetTab(b.dataset.t)));
   showSetTab('view');
   const clr = el('button', 'pdclear', '×'); clr.type = 'button'; clr.title = 'AutoMod-Liste leeren';

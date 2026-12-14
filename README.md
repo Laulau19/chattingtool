@@ -85,6 +85,9 @@ Ankündigungen (mit Farbe), hervorgehobene Nachrichten, Nachrichten mit Kanalbel
 - Fährst du mit der Maus über ein Badge vor dem Namen, erscheint wie bei Twitch eine Karte mit Bild und Name (bei Abos mit Monaten).
 - Tab vervollständigt Emotes, Namen ohne @.
 
+### Emotes und Einstellungen
+BetterTTV- und FrankerFaceZ-Emotes (global und pro Kanal) werden zusätzlich zu 7TV angezeigt und lassen sich in den Einstellungen einzeln abschalten. Bei gleichem Namen gewinnt 7TV. Die Einstellungen sind in die Tabs Ansicht, Chat, Mod und Konto sortiert.
+
 ## Entwickeln
     npm install
     npm start

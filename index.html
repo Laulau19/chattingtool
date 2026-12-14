@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.7tv.app https://static-cdn.jtvnw.net; connect-src wss://irc-ws.chat.twitch.tv wss://eventsub.wss.twitch.tv https://api.twitch.tv https://id.twitch.tv https://7tv.io https://recent-messages.robotty.de;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.7tv.app https://static-cdn.jtvnw.net https://cdn.betterttv.net https://cdn.frankerfacez.com https://*.frankerfacez.com; connect-src wss://irc-ws.chat.twitch.tv wss://eventsub.wss.twitch.tv https://api.twitch.tv https://id.twitch.tv https://7tv.io https://api.betterttv.net https://api.frankerfacez.com https://recent-messages.robotty.de;">
 <title>LauChat</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -106,7 +106,13 @@
 <div id="settings" class="overlay" hidden>
   <div class="card wide" role="dialog" aria-labelledby="setTitle">
     <h2 id="setTitle">Einstellungen</h2>
-    <section>
+    <div class="seg" id="setTabs">
+      <button type="button" data-t="view">Ansicht</button>
+      <button type="button" data-t="chat">Chat</button>
+      <button type="button" data-t="mod">Mod</button>
+      <button type="button" data-t="acct">Konto</button>
+    </div>
+    <section data-tab="view">
       <label>Ansicht</label>
       <div class="seg" id="segView">
         <button type="button" data-v="chat">Chatting-Modus</button>
@@ -115,11 +121,11 @@
       <p>Der Player nutzt deine Twitch-Anmeldung der App (Turbo oder Abo im Kanal entfernt die Werbung). Beim Abmelden wird auch der Player abgemeldet.</p>
       <p>Im Full-Player-Modus liegt der Stream des aktiven Kanals oben links, der Chat steht als Spalte rechts daneben.</p>
     </section>
-    <section>
+    <section data-tab="mod">
       <label>Mod-Leiste</label>
       <label class="check sp"><input type="checkbox" id="modbarChk"> Leiste mit den Chat-Einstellungen anzeigen (Langsam, Subs, Emotes, Follower, Leeren)</label>
     </section>
-    <section>
+    <section data-tab="mod">
       <label>Leiste beim Hovern über einer Nachricht</label>
       <label class="check sp"><input type="checkbox" id="hoverBarChk"> Leiste anzeigen</label>
       <label class="check sp"><input type="checkbox" id="hoverReplyChk"> Antworten-Knopf</label>
@@ -127,7 +133,7 @@
       <label class="check sp"><input type="checkbox" id="hoverToChk"> 10 Min (Timeout)</label>
       <label class="check sp"><input type="checkbox" id="hoverBanChk"> Bann</label>
     </section>
-    <section>
+    <section data-tab="mod">
       <label>Mod-Docks im Full-Player-Modus</label>
       <label class="check sp"><input type="checkbox" id="pdChkAutomod"> AutoMod (gehaltene Nachrichten zulassen oder ablehnen)</label>
       <label class="check sp"><input type="checkbox" id="pdChkActivity"> Aktivitätsfeed (Follower, Abos, Geschenke, Raids, Bits)</label>
@@ -135,7 +141,7 @@
       <p>Die Docks erscheinen unter dem Player, nur in Kanälen, in denen du Moderator bist. Größen änderst du durch Ziehen der Trenner.</p>
       <button id="pdReset" type="button" class="ghost">Größen zurücksetzen</button>
     </section>
-    <section>
+    <section data-tab="view">
       <label>Darstellung</label>
       <div class="seg" id="segTheme">
         <button type="button" data-v="system">System</button>
@@ -145,27 +151,27 @@
       <label class="check sp"><input type="checkbox" id="divChk"> Nachrichten durch eine dünne Linie trennen</label>
       <label class="check sp"><input type="checkbox" id="tsChk"> Zeitstempel vor den Nachrichten anzeigen</label>
     </section>
-    <section>
+    <section data-tab="view">
       <label for="fsRange">Schriftgröße im Chat <output id="fsOut"></output></label>
       <input type="range" id="fsRange" min="11" max="22" step="1">
     </section>
-    <section>
+    <section data-tab="chat">
       <label for="aliasIn">Aliase</label>
       <p>Nachrichten mit deinem Namen oder einem dieser Aliase werden rot markiert.</p>
       <div id="aliasBox"><span id="aliasChips"></span><input id="aliasIn" placeholder="Alias eingeben und Enter drücken" maxlength="25" spellcheck="false"></div>
     </section>
-    <section>
+    <section data-tab="chat">
       <label>Autoscroll pausieren</label>
       <p>Solange du diese Taste gedrückt hältst, scrollt der Chat nicht weiter. Gut geeignet sind Strg, Alt oder Umschalt.</p>
       <button type="button" id="pauseKeyBtn" class="plain">Nicht gesetzt</button>
       <button type="button" id="pauseKeyClear" class="plain" hidden>Entfernen</button>
     </section>
-    <section>
+    <section data-tab="chat">
       <label for="kwIn">Keywords</label>
       <p>Nachrichten mit einem dieser Wörter oder Ausdrücke werden gelb hinterlegt (Groß-/Kleinschreibung egal, ganze Wörter).</p>
       <div id="kwBox"><span id="kwChips"></span><input id="kwIn" placeholder="Keyword eingeben und Enter drücken" maxlength="40" spellcheck="false"></div>
     </section>
-    <section>
+    <section data-tab="mod">
       <label>Usercard-Buttons</label>
       <p>Eigene Schnellaktionen für die Usercard (Rechtsklick auf einen Namen). Sie erscheinen nur, wenn du im Kanal Mod bist.</p>
       <div id="ucBtnList"></div>
@@ -181,7 +187,7 @@
       <button type="button" id="ucAdd" class="plain">Hinzufügen</button>
       <button type="button" id="ucReset" class="plain">Standard wiederherstellen</button>
     </section>
-    <section>
+    <section data-tab="chat">
       <label>Sound bei Erwähnung</label>
       <label class="check"><input type="checkbox" id="soundChk"> Ton abspielen, wenn dein Name erwähnt wird</label>
       <p>Gilt nur für deinen eigenen Namen, nicht für Aliase, und nur wenn LauChat nicht im Vordergrund ist oder die Erwähnung in einem anderen Kanal passiert.</p>
@@ -189,16 +195,18 @@
       <input type="range" id="soundVol" min="0" max="100" step="5">
       <button type="button" id="soundTest" class="plain">Ton testen</button>
     </section>
-    <section>
-      <label>7TV</label>
+    <section data-tab="view">
+      <label>Emotes und Namen</label>
       <label class="check"><input type="checkbox" id="paintsChk"> Namensfarben (Paints) anzeigen</label>
+      <label class="check sp"><input type="checkbox" id="emBttvChk"> BetterTTV-Emotes anzeigen</label>
+      <label class="check sp"><input type="checkbox" id="emFfzChk"> FrankerFaceZ-Emotes anzeigen</label>
     </section>
-    <section>
+    <section data-tab="view">
       <label>Layout</label>
       <p>Kanalliste, Konto-Leiste und Mod-Leiste lassen sich einzeln am Griff ⋮⋮ an jeden Rand ziehen. Die Größe änderst du am Rand der Leiste, bei der Mod-Leiste am Griff ◢.</p>
       <button type="button" id="dockReset" class="plain">Layout zurücksetzen</button>
     </section>
-    <section>
+    <section data-tab="acct">
       <label>Version <output id="verOut"></output></label>
       <p id="updText"></p>
       <button type="button" id="updCheck" class="plain">Nach Updates suchen</button>

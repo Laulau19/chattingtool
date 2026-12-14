@@ -7,7 +7,7 @@ const el = (tag, cls, text) => {
   return e;
 };
 const PAL = ['#FF4D4D', '#FF8A3D', '#E6B800', '#4CD964', '#32ADE6', '#5E5CE6', '#BF5AF2', '#FF5C93', '#2EC4B6', '#A3D977'];
-const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true, hoverBar: true, hoverReply: true, hoverDel: true, hoverTo: true, hoverBan: true };
+const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true, hoverBar: true, hoverReply: true, hoverDel: true, hoverTo: true, hoverBan: true, emBttv: true, emFfz: true };
 const defButtons = () => [60, 600, 3600, 86400].map((secs) => ({ type: 'timeout', secs, reason: '', label: '' }))
   .concat([{ type: 'ban', reason: '', label: '' }, { type: 'unban', reason: '', label: '' }]);
 const defDocks = () => ({
@@ -44,6 +44,8 @@ function normPrefs(p) {
   out.layoutV = 2;
   out.modbar = p.modbar !== false;
   out.hoverBar = p.hoverBar !== false;
+  out.emBttv = p.emBttv !== false;
+  out.emFfz = p.emFfz !== false;
   out.hoverReply = p.hoverReply !== false;
   for (const k of ['hoverDel', 'hoverTo', 'hoverBan']) out[k] = p[k] !== undefined ? p[k] !== false : p.hoverMod !== false;
   out.viewMode = p.viewMode === 'player' ? 'player' : 'chat';
@@ -58,7 +60,7 @@ const S = {
   cfg: {}, token: null, user: null, clientId: '',
   channels: new Map(), active: null,
   ws: null, joined: false, retry: 0,
-  globalEmotes: new Map(), personal: new Map(), badges: new Map(), badgesP: null, roomBadges: new Map(), srcPending: new Set(),
+  globalEmotes: new Map(), extraGlobal: new Map(), personal: new Map(), badges: new Map(), badgesP: null, roomBadges: new Map(), srcPending: new Set(),
   sent: [], sentIdx: 0,
   prefs: normPrefs({}),
   mentionRe: null, selfRe: null, keywordRe: null, pauseHeld: false
@@ -217,6 +219,7 @@ const mk7 = (e) => ({
 });
 const ok7 = (e) => e && e.data && e.data.host && typeof e.data.host.url === 'string' && e.data.host.url.startsWith('//cdn.7tv.app/');
 async function loadGlobalEmotes() {
+  loadExtraGlobal().catch(() => {});
   try {
     const j = await (await fetch('https://7tv.io/v3/emote-sets/global')).json();
     const map = new Map();
@@ -224,6 +227,35 @@ async function loadGlobalEmotes() {
     if (map.size) { S.globalEmotes = map; rebuildAll(); }
   } catch { /* offline */ }
 }
+
+/* BetterTTV und FrankerFaceZ */
+const BTTV_ZW = new Set(['SoSnowy', 'IceCold', 'SantaHat', 'TopHat', 'ReinDeer', 'CandyCane', 'cvMask', 'cvHazmat']);
+const jget = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+const bttvList = (arr, map) => { for (const e of arr || []) if (e && e.id && e.code) map.set(e.code, { name: e.code, url: `https://cdn.betterttv.net/emote/${encodeURIComponent(e.id)}/2x.webp`, zw: BTTV_ZW.has(e.code), src: 'bttv' }); };
+const ffzList = (sets, map) => {
+  for (const s of Object.values(sets || {})) for (const e of s.emoticons || []) {
+    const u = e.urls && (e.urls['2'] || e.urls['1'] || e.urls['4']);
+    if (e && e.name && u) map.set(e.name, { name: e.name, url: u.startsWith('//') ? 'https:' + u : u, zw: false, src: 'ffz' });
+  }
+};
+async function loadExtraGlobal() {
+  const map = new Map();
+  await Promise.allSettled([
+    jget('https://api.betterttv.net/3/cached/emotes/global').then((j) => bttvList(j, map)),
+    jget('https://api.frankerfacez.com/v1/set/global').then((j) => { const m = new Map(); ffzList(j.sets, m); for (const [k, v] of m) if (!map.has(k)) map.set(k, v); })
+  ]);
+  if (map.size) { S.extraGlobal = map; rebuildAll(); }
+}
+async function loadExtraChannel(ch) {
+  const map = new Map();
+  await Promise.allSettled([
+    jget('https://api.betterttv.net/3/cached/users/twitch/' + encodeURIComponent(ch.id)).then((j) => { bttvList(j.channelEmotes, map); bttvList(j.sharedEmotes, map); }),
+    jget('https://api.frankerfacez.com/v1/room/id/' + encodeURIComponent(ch.id)).then((j) => { const m = new Map(); ffzList(j.sets, m); for (const [k, v] of m) if (!map.has(k)) map.set(k, v); })
+  ]);
+  ch.extra = map;
+  if (map.size) rebuildRows(ch);
+}
+const extraEmote = (map, name) => { const e = map && map.get(name); return e && S.prefs[e.src === 'ffz' ? 'emFfz' : 'emBttv'] !== false ? e : null; };
 /* 7TV Personal Emotes: pro Chatter einmal nachschlagen und zwischenspeichern */
 const PQ = { queue: [], active: 0, seen: new Set() };
 function ensurePersonal(uid) {
@@ -257,6 +289,7 @@ async function loadPersonal(uid) {
   for (const c of S.channels.values()) rebuildRows(c, (d) => d.uid === uid);
 }
 async function loadChannelEmotes(ch) {
+  loadExtraChannel(ch).catch(() => {});
   try {
     const r = await fetch('https://7tv.io/v3/users/twitch/' + ch.id);
     if (!r.ok) { addSystem(ch, 'Kein 7TV-Profil für diesen Kanal gefunden.'); return; }
@@ -419,7 +452,7 @@ function buildContent(ch, text, emotesTag, uid) {
     if (!w) return;
     const clean = w.replace(INVIS, '');
     if (!clean) return;
-    const e = (personal && personal.get(clean)) || ch.emotes.get(clean) || S.globalEmotes.get(clean);
+    const e = (personal && personal.get(clean)) || ch.emotes.get(clean) || extraEmote(ch.extra, clean) || S.globalEmotes.get(clean) || extraEmote(S.extraGlobal, clean);
     if (e) addEmote(makeEmote(e.url, e.name, e.zw, tvAlts(e.url)), e.zw);
     else if (/^https?:\/\/\S+$/i.test(clean)) {
       const a = el('a', null, clean); a.href = clean;
@@ -472,7 +505,7 @@ function addMessage(ch, m) {
   if (m.reply && m.reply.login) {
     const names = [m.reply.login, m.reply.name || m.reply.login].map(esc).join('|');
     const before = Array.from(text).length;
-    text = text.replace(new RegExp('^@(?:' + names + ')\\s+', 'i'), '');
+    text = text.replace(new RegExp('^(?:@(?:' + names + ')\\s+)+', 'i'), '');
     const shift = before - Array.from(text).length;
     if (shift && emotesTag) emotesTag = shiftEmotes(emotesTag, shift);
   }
@@ -1122,7 +1155,7 @@ function openSuggest() {
   if (w[0] === '@') {
     list = [...ch.chatters].filter((n) => n.startsWith(p)).slice(0, 12).map((n) => ({ text: '@' + n }));
   } else {
-    const all = [...ch.emotes.values(), ...S.globalEmotes.values()];
+    const all = [...ch.emotes.values(), ...[...(ch.extra || new Map()).values()].filter((e) => extraEmote(ch.extra, e.name)), ...S.globalEmotes.values(), ...[...S.extraGlobal.values()].filter((e) => extraEmote(S.extraGlobal, e.name))];
     const starts = all.filter((e) => e.name.toLowerCase().startsWith(p));
     const inc = all.filter((e) => !e.name.toLowerCase().startsWith(p) && e.name.toLowerCase().includes(p));
     list = [...starts, ...inc].slice(0, 12).map((e) => ({ text: e.name, url: e.url }));
@@ -1153,7 +1186,6 @@ async function send() {
   if (!S.ws || S.ws.readyState !== 1) return addSystem(ch, 'Keine Verbindung zum Chat.', 'err');
   const rt = ch.replyTo;
   let body = /^\/me\s/i.test(text) ? '\x01ACTION ' + text.slice(4) + '\x01' : text;
-  if (rt && !new RegExp('^@' + esc(rt.login) + '(?![\\w])', 'i').test(body)) body = '@' + rt.login + ' ' + body;
   S.ws.send((rt ? `@reply-parent-msg-id=${rt.id} ` : '') + `PRIVMSG #${ch.name} :${body}`);
   addMessage(ch, {
     login: S.user.login, name: S.user.login, color: ch.me.color, badges: ch.me.badges, text: body, ts: Date.now(), self: true, srcRoom: isShared(ch) ? ch.id : null,
@@ -1624,7 +1656,14 @@ function startPdSplit(s, a, b, e) {
   const up = () => { s.classList.remove('drag'); s.removeEventListener('pointermove', move); s.removeEventListener('pointerup', up); savePrefs(); };
   s.addEventListener('pointermove', move); s.addEventListener('pointerup', up);
 }
+function showSetTab(t) {
+  S.setTab = t;
+  document.querySelectorAll('#settings section[data-tab]').forEach((s) => { s.hidden = s.dataset.tab !== t; });
+  document.querySelectorAll('#setTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+}
 function initPD() {
+  document.querySelectorAll('#setTabs button').forEach((b) => b.addEventListener('click', () => showSetTab(b.dataset.t)));
+  showSetTab('view');
   const clr = el('button', 'pdclear', '×'); clr.type = 'button'; clr.title = 'AutoMod-Liste leeren';
   clr.addEventListener('click', () => { const ch = cur(); if (ch) { feedOf(ch).automod.clear(); renderPD('automod'); } });
   $('#pd-automod header').append(clr);
@@ -1644,6 +1683,7 @@ function initPD() {
     $('#pdChk' + k[0].toUpperCase() + k.slice(1)).addEventListener('change', (e) => { S.prefs.pdOn[k] = e.target.checked; changePrefs(); });
   }
   for (const [id, k] of [['hoverBarChk', 'hoverBar'], ['hoverReplyChk', 'hoverReply'], ['hoverDelChk', 'hoverDel'], ['hoverToChk', 'hoverTo'], ['hoverBanChk', 'hoverBan']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); });
+  for (const [id, k] of [['emBttvChk', 'emBttv'], ['emFfzChk', 'emFfz']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); rebuildAll(); });
   $('#modbarChk').addEventListener('change', (e) => { S.prefs.modbar = e.target.checked; changePrefs(); });
   $('#pdReset').onclick = () => { S.prefs.pdW = { ...PD_DEF.w }; S.prefs.pdH = PD_DEF.h; changePrefs(); };
   setInterval(() => { if (pdShown() && S.prefs.pdOn.automod) renderPD('automod'); }, 15000);
@@ -1724,6 +1764,8 @@ function renderSettings() {
   document.querySelectorAll('#segView button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.viewMode));
   $('#modbarChk').checked = S.prefs.modbar !== false;
   $('#hoverBarChk').checked = S.prefs.hoverBar !== false;
+  $('#emBttvChk').checked = S.prefs.emBttv !== false;
+  $('#emFfzChk').checked = S.prefs.emFfz !== false;
   $('#hoverReplyChk').checked = S.prefs.hoverReply !== false;
   $('#hoverDelChk').checked = S.prefs.hoverDel !== false;
   $('#hoverToChk').checked = S.prefs.hoverTo !== false;

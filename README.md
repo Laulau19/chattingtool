@@ -1,33 +1,5 @@
 # LauChat
 
-## Installation und Updates (GitHub)
-Erstes Mal:
-1. Alle Dateien dieses Ordners in dein GitHub-Repository hochladen
-   (Add file -> Upload files; auch der Ordner .github muss mit).
-2. Repository -> Releases -> "Create a new release":
-   Tag "v1.1.0" eingeben (muss zur "version" in package.json passen), Release veröffentlichen.
-3. Unter Actions läuft jetzt der Bau (ca. 5 Min.). Danach hängt im Release
-   "LauChat-Setup-<Version>.exe". Diese Datei einmal installieren.
-
-Spätere Updates:
-- Geänderte Dateien in das Repository hochladen (Dateien ersetzen),
-  neue Version erstellen (z. B. Tag "v1.2.0", version in package.json = 1.2.0).
-- Die installierte App findet das Update selbst, lädt es und installiert es
-  beim nächsten Beenden (oder per Klick in den Einstellungen).
-
-Hinweis: Das Repository sollte öffentlich sein, sonst kann die App keine Updates laden.
-Windows zeigt beim ersten Start evtl. "Der Computer wurde geschützt" (nicht signiert):
-"Weitere Informationen" -> "Trotzdem ausführen".
-
-## Anmeldung (einmal einrichten)
-Twitch verlangt für jede App eine registrierte Client-ID (öffentlich, kein Geheimnis).
-Trage sie einmal in die Datei `config.json` ein, dann reicht für alle Nutzer ein Klick auf "Anmelden":
-
-    { "clientId": "DEINE_CLIENT_ID" }
-
-Die ID bekommst du unter https://dev.twitch.tv/console/apps (Anwendung registrieren,
-OAuth-Redirect-URL `http://localhost`, Kategorie "Chat Bot"). Nutze am besten die ID,
-mit der du dich bisher angemeldet hast. Ohne Eintrag fragt LauChat wie bisher nach der Client-ID.
 
 ## Bedienung
 - Kanalname links eintippen + Enter. Tab = Emote-/@Namen vervollständigen.

@@ -91,3 +91,10 @@ BetterTTV- und FrankerFaceZ-Emotes (global und pro Kanal) werden zusätzlich zu 
 ## Entwickeln
     npm install
     npm start
+
+## Version 2.0
+
+- Neuer, ruhiger Look: neutrale Flaechen, ein Akzent (Violett) und eine einstellbare Sekundaerfarbe (Standard #edc54f) fuer Logo, Benutzernamen in den Mod-Docks und Akzente in den Einstellungen (Einstellungen > Ansicht > Sekundaerfarbe).
+- Pixel-Icons (icons.js) statt Linien-Symbolen; Pixel-Schrift (fonts/) fuer Titel und Dock-Ueberschriften.
+- Verschenkte Subs erscheinen im Aktivitaetsfeed als eine Meldung pro Aktion.
+- Eintraege in den Mod-Docks sind durch Linien getrennt; Einstellungen oeffnen immer oben.

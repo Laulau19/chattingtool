@@ -108,6 +108,7 @@ function cleanPrefs(p) {
   if (Number.isFinite(p.soundVolume)) o.soundVolume = Math.min(100, Math.max(0, Math.round(p.soundVolume)));
   if (typeof p.modbar === 'boolean') o.modbar = p.modbar;
   for (const k of ['hoverBar', 'hoverReply', 'hoverMod', 'hoverDel', 'hoverTo', 'hoverBan', 'emBttv', 'emFfz']) if (typeof p[k] === 'boolean') o[k] = p[k];
+  if (typeof p.accent2 === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.accent2)) o.accent2 = p.accent2.toLowerCase();
   if (typeof p.timestamps === 'boolean') o.timestamps = p.timestamps;
   if (typeof p.paints === 'boolean') o.paints = p.paints;
   if (typeof p.dividers === 'boolean') o.dividers = p.dividers;

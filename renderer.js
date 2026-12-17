@@ -7,7 +7,7 @@ const el = (tag, cls, text) => {
   return e;
 };
 const PAL = ['#FF4D4D', '#FF8A3D', '#E6B800', '#4CD964', '#32ADE6', '#5E5CE6', '#BF5AF2', '#FF5C93', '#2EC4B6', '#A3D977'];
-const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true, hoverBar: true, hoverReply: true, hoverDel: true, hoverTo: true, hoverBan: true, emBttv: true, emFfz: true };
+const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true, hoverBar: true, hoverReply: true, hoverDel: true, hoverTo: true, hoverBan: true, emBttv: true, emFfz: true, accent2: '#edc54f' };
 const defButtons = () => [60, 600, 3600, 86400].map((secs) => ({ type: 'timeout', secs, reason: '', label: '' }))
   .concat([{ type: 'ban', reason: '', label: '' }, { type: 'unban', reason: '', label: '' }]);
 const defDocks = () => ({
@@ -46,6 +46,7 @@ function normPrefs(p) {
   out.hoverBar = p.hoverBar !== false;
   out.emBttv = p.emBttv !== false;
   out.emFfz = p.emFfz !== false;
+  out.accent2 = /^#[0-9a-f]{6}$/i.test(p.accent2 || '') ? p.accent2.toLowerCase() : '#edc54f';
   out.hoverReply = p.hoverReply !== false;
   for (const k of ['hoverDel', 'hoverTo', 'hoverBan']) out[k] = p[k] !== undefined ? p[k] !== false : p.hoverMod !== false;
   out.viewMode = p.viewMode === 'player' ? 'player' : 'chat';
@@ -557,14 +558,14 @@ function addMessage(ch, m) {
   if (!m.self && ((S.mentionRe && S.mentionRe.test(text)) || replyToMe)) { row.classList.add('mention'); mention = true; }
   if (!m.self && S.keywordRe && S.keywordRe.test(text)) row.classList.add('keyword');
   const acts = el('span', 'actions');
-  const addBtn = (t, f, cls) => { const b = el('button', cls, t); b.type = 'button'; b.addEventListener('click', f); acts.append(b); };
-  if (m.id && S.user) addBtn('↩ Antworten', () => startReply(ch, m, text), 'reply-btn');
+  const addBtn = (t, f, cls, ic) => { const b = el('button', cls); b.type = 'button'; b.title = t; b.setAttribute('aria-label', t); b.innerHTML = pxSvg(ic, 16); b.addEventListener('click', f); acts.append(b); };
+  if (m.id && S.user) addBtn('Antworten', () => startReply(ch, m, text), 'reply-btn', 'reply');
   if (m.id && m.uid && (!S.user || m.login !== S.user.login)) {
-    addBtn('Löschen', () => mod.del(ch, m.id), 'mod-btn del-btn');
-    addBtn('10 Min', () => mod.timeout(ch, m.uid, 600), 'mod-btn to-btn');
-    addBtn('Bann', () => mod.ban(ch, m.uid), 'mod-btn ban-btn danger');
+    addBtn('Löschen', () => mod.del(ch, m.id), 'mod-btn del-btn', 'trash');
+    addBtn('10 Min Timeout', () => mod.timeout(ch, m.uid, 600), 'mod-btn to-btn', 'clock');
+    addBtn('Bann', () => mod.ban(ch, m.uid), 'mod-btn ban-btn danger', 'ban');
   }
-  else if (m.id && ch.me.mod && S.user && m.login === S.user.login) addBtn('Löschen', () => mod.del(ch, m.id), 'mod-btn del-btn');
+  else if (m.id && ch.me.mod && S.user && m.login === S.user.login) addBtn('Löschen', () => mod.del(ch, m.id), 'mod-btn del-btn', 'trash');
   if (acts.childElementCount) row.append(acts);
   ch.chatters.add(m.login);
   if (m.hist) { row.classList.add('hist'); return row; }
@@ -1338,29 +1339,14 @@ const PD = ['actions', 'activity', 'automod'];
 const PD_DEF = { on: { automod: true, activity: true, actions: true }, w: { automod: 1, activity: 1, actions: 1 }, h: 170 };
 
 /* kleine Linien-Symbole fuer die Mod-Docks (Feather-Stil) */
-const IC = {
-  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
-  shieldok: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/>',
-  list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
-  zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
-  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
-  trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
-  ban: '<circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>',
-  check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
-  alert: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
-  sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
-  heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
-  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
-  gift: '<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
-  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-  diamond: '<path d="M6 3h12l4 6-10 13L2 9z"/>',
-  megaphone: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>',
-  award: '<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
-  xbox: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/>'
+/* Pixel-Icons (icons.js); Namen der alten Linien-Symbole werden auf das Pixel-Set abgebildet */
+const IC_MAP = {
+  shield: 'shield', shieldok: 'shield', list: 'chat', zap: 'bolt', clock: 'clock', trash: 'trash', ban: 'ban', check: 'check', alert: 'bolt',
+  sliders: 'gear', heart: 'heart', star: 'star', gift: 'gift', users: 'users', diamond: 'star', megaphone: 'bolt', award: 'gift', xbox: 'x', ghost: 'ghost'
 };
 function icon(name, cls) {
   const s = el('span', 'ic' + (cls ? ' ' + cls : ''));
-  s.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[name] || '') + '</svg>';
+  s.innerHTML = pxSvg(IC_MAP[name] || name, 14);
   return s;
 }
 const ACTION_ICON = {
@@ -1470,7 +1456,7 @@ function fmtModAction(e, ts) {
 function pdRow(kind, it) {
   const row = el('div', 'pi');
   if (kind === 'automod' && it.status === 'pending') row.classList.add('new');
-  if (kind === 'automod') row.append(icon('shieldok', 'bad'));
+  if (kind === 'automod') row.append(icon('ghost', 'bad'));
   else if (kind === 'activity') row.append(icon(ACT_ICON[it.kind] || 'zap', 'k-' + it.kind));
   else { const ai = ACTION_ICON[it.act] || ['sliders', '']; row.append(icon(ai[0], ai[1])); }
   row.append(el('span', 't', fmtTime(it.ts)));
@@ -1712,10 +1698,10 @@ function initPD() {
   initModalDrag();
   document.querySelectorAll('#setTabs button').forEach((b) => b.addEventListener('click', () => showSetTab(b.dataset.t)));
   showSetTab('view');
-  const clr = el('button', 'pdclear', '×'); clr.type = 'button'; clr.title = 'AutoMod-Liste leeren';
+  const clr = el('button', 'pdclear'); clr.innerHTML = pxSvg('x', 12); clr.type = 'button'; clr.title = 'AutoMod-Liste leeren'; clr.setAttribute('aria-label', 'AutoMod-Liste leeren');
   clr.addEventListener('click', () => { const ch = cur(); if (ch) { feedOf(ch).automod.clear(); renderPD('automod'); } });
   $('#pd-automod header').append(clr);
-  for (const [k, n] of [['actions', 'list'], ['activity', 'zap'], ['automod', 'shieldok']]) $('#pd-' + k + ' header').prepend(icon(n, 'hic'));
+  for (const [k, n] of [['actions', 'shield'], ['activity', 'bolt'], ['automod', 'ghost']]) $('#pd-' + k + ' header').prepend(icon(n, 'hic'));
   const h = $('#pdSplitH');
   h.addEventListener('dblclick', () => { S.prefs.pdH = PD_DEF.h; applyPD(); savePrefs(); });
   h.addEventListener('pointerdown', (e) => {
@@ -1790,8 +1776,24 @@ function initPlayer() {
     sp.addEventListener('pointerup', up);
   });
 }
+const A2_PRESETS = [['#edc54f', 'Gelb'], ['#f2994a', 'Orange'], ['#ef8fb7', 'Rosa'], ['#5fd3b0', 'Mint'], ['#6bb6ff', 'Himmelblau'], ['#c9ccd6', 'Silber']];
+function renderA2() {
+  const box = $('#a2Sw'); if (!box) return;
+  box.replaceChildren();
+  for (const [hex, name] of A2_PRESETS) {
+    const b = el('button', 'sw' + (S.prefs.accent2 === hex ? ' on' : '')); b.type = 'button';
+    b.style.setProperty('--c', hex); b.title = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(S.prefs.accent2 === hex)); b.setAttribute('aria-label', name);
+    b.addEventListener('click', () => { S.prefs.accent2 = hex; changePrefs(); });
+    box.append(b);
+  }
+}
+function paintStaticIcons() {
+  const set = (sel, name, size) => { const e = document.querySelector(sel); if (e) e.innerHTML = pxSvg(name, size); };
+  set('#logo', 'chat', 20); set('#addBtn', 'plus', 18); set('#setBtn', 'gear', 18); set('#pinbar .pin-ic', 'pin', 13);
+}
 function applyPrefs() {
   const p = S.prefs, root = document.documentElement;
+  root.style.setProperty('--accent2', p.accent2);
   if (p.theme === 'system') delete root.dataset.theme; else root.dataset.theme = p.theme;
   root.style.setProperty('--fs', p.fontSize + 'px');
   if (p.dividers) root.dataset.dividers = '1'; else delete root.dataset.dividers;
@@ -1819,6 +1821,7 @@ function renderSettings() {
   $('#hoverToChk').checked = S.prefs.hoverTo !== false;
   $('#hoverBanChk').checked = S.prefs.hoverBan !== false;
   for (const k of PD) $('#pdChk' + k[0].toUpperCase() + k.slice(1)).checked = !!S.prefs.pdOn[k];
+  renderA2();
   $('#fsRange').value = S.prefs.fontSize;
   $('#paintsChk').checked = S.prefs.paints;
   $('#divChk').checked = S.prefs.dividers;
@@ -2518,6 +2521,7 @@ function bindUpdates() {
   initPD();
   bindBadgeTip();
   bindExtras();
+  paintStaticIcons();
   bindUpdates();
   applyPrefs();
   if (S.token) await validate();

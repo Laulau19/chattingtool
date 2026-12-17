@@ -63,7 +63,7 @@
 <div id="dockStore">
   <section class="dock" id="dockChannels" data-dock="channels">
     <div class="resizer" title="Ziehen zum Ändern der Größe (Doppelklick: zurücksetzen)"></div>
-    <div class="side-top"><span class="app-title">LauChat</span></div>
+    <div class="side-top"><span class="app-title"><span class="logo" id="logo" aria-hidden="true"></span>LauChat</span></div>
     <div class="dock-handle" id="dockHandle" title="Ziehen, um die Kanalliste zu verschieben">⋮⋮ Kanäle</div>
     <div id="chwrap">
       <button type="button" class="chev prev" aria-label="Zurück" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -71,7 +71,7 @@
       <button type="button" class="chev next" aria-label="Weiter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     <form id="addform" autocomplete="off">
-      <button id="addBtn" type="button" class="ibtn" title="Kanal hinzufügen" aria-label="Kanal hinzufügen">+</button>
+      <button id="addBtn" type="button" class="ibtn" title="Kanal hinzufügen" aria-label="Kanal hinzufügen"></button>
       <button id="reloadBtn" type="button" class="ibtn" title="Neu laden (Emotes, Badges, Titel, Chat-Verbindung)" aria-label="Neu laden"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
       <input id="addch" placeholder="Kanalname, Enter" maxlength="25" spellcheck="false" hidden>
     </form>
@@ -152,6 +152,11 @@
       <label class="check sp"><input type="checkbox" id="tsChk"> Zeitstempel vor den Nachrichten anzeigen</label>
     </section>
     <section data-tab="view">
+      <label>Sekundärfarbe</label>
+      <p>Färbt das Logo, die Benutzernamen in den Mod-Docks und die Akzente in den Einstellungen.</p>
+      <div id="a2Sw" class="swatches" role="radiogroup" aria-label="Sekundärfarbe"></div>
+    </section>
+    <section data-tab="view">
       <label for="fsRange">Schriftgröße im Chat <output id="fsOut"></output></label>
       <input type="range" id="fsRange" min="11" max="22" step="1">
     </section>
@@ -222,6 +227,7 @@
 <div id="usercard" hidden></div>
 <div id="emotePop" hidden><div class="ep-img"><img alt=""></div><div class="ep-name"></div><div class="ep-src"></div></div>
 <div id="menu" hidden></div>
+<script src="icons.js"></script>
 <script src="renderer.js"></script>
 </body>
 </html>

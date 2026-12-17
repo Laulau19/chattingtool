@@ -1380,12 +1380,51 @@ function pushFeed(ch, kind, item) {
 const pdShown = () => S.prefs.viewMode === 'player' && PD.some((k) => S.prefs.pdOn[k]) && !!S.user && !!cur() && !!cur().me && !!cur().me.mod;
 const fmtSecs = (s) => { s = Math.max(1, Math.round(s)); return s < 60 || s % 60 ? s + ' Sek' : fmtDur(s); };
 
+const planName = (p) => ({ Prime: 'Prime', '1000': 'Tier 1', '2000': 'Tier 2', '3000': 'Tier 3' }[p] || '');
+/* Verschenkte Subs: eine Meldung je Verschenk-Aktion statt eine pro Empfaenger */
+function giftFeed(ch, m) {
+  const t = m.tags, id = t['msg-id'];
+  const anon = !t.login || t.login === 'ananonymousgifter';
+  const who = anon ? 'Anonym' : (t['display-name'] || t.login);
+  const key = t['msg-param-origin-id'] || (who + ':' + Math.floor(Date.now() / 15000));
+  const groups = ch.giftGroups || (ch.giftGroups = new Map());
+  let g = groups.get(key);
+  const plan = planName(t['msg-param-sub-plan']);
+  const build = (x) => {
+    const n = x.count;
+    let txt = n === 1 && x.to ? `${x.who} hat ${x.to} ${x.plan ? 'einen ' + x.plan + '-Sub' : 'einen Sub'} geschenkt.`
+      : `${x.who} hat ${n} ${x.plan ? x.plan + '-' : ''}${n === 1 ? 'Sub' : 'Subs'} verschenkt.`;
+    if (x.total) txt += ` (insgesamt ${x.total})`;
+    return txt;
+  };
+  if (id === 'submysterygift') {
+    const n = Number(t['msg-param-mass-gift-count']) || 1;
+    const total = Number(t['msg-param-sender-count']) || 0;
+    if (g) { g.count = Math.max(g.count, n); g.total = total || g.total; g.fixed = true; g.item.text = build(g); if (S.active === ch.name) renderPD('activity'); return; }
+    g = { who, count: n, plan, total, fixed: true, item: { kind: 'gift', text: '' } };
+    g.item.text = build(g); groups.set(key, g);
+    pushFeed(ch, 'activity', g.item);
+    g.item = feedOf(ch).activity[0];
+  } else { // subgift
+    const to = t['msg-param-recipient-display-name'] || t['msg-param-recipient-user-name'] || '';
+    if (g) {
+      if (!g.fixed) { g.count += 1; g.to = ''; g.item.text = build(g); if (S.active === ch.name) renderPD('activity'); }
+      return;
+    }
+    g = { who, count: 1, plan, to, total: 0, fixed: false, item: { kind: 'gift', text: '' } };
+    g.item.text = build(g); groups.set(key, g);
+    pushFeed(ch, 'activity', g.item);
+    g.item = feedOf(ch).activity[0];
+  }
+  if (groups.size > 60) groups.delete(groups.keys().next().value);
+}
 function noticeFeed(ch, m) {
   const id = m.tags['msg-id'], text = m.tags['system-msg'];
   if (!text) return;
   let kind = null;
+  if (['subgift', 'submysterygift'].includes(id)) { giftFeed(ch, m); return; }
   if (['sub', 'resub'].includes(id)) kind = 'sub';
-  else if (['subgift', 'submysterygift', 'giftpaidupgrade', 'anongiftpaidupgrade', 'communitypayforward', 'standardpayforward'].includes(id)) kind = 'gift';
+  else if (['giftpaidupgrade', 'anongiftpaidupgrade', 'communitypayforward', 'standardpayforward'].includes(id)) kind = 'gift';
   else if (id === 'raid') kind = 'raid';
   if (kind) pushFeed(ch, 'activity', { kind, text });
 }
@@ -1660,6 +1699,7 @@ function showSetTab(t) {
   S.setTab = t;
   document.querySelectorAll('#settings section[data-tab]').forEach((s) => { s.hidden = s.dataset.tab !== t; });
   document.querySelectorAll('#setTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+  const c = document.querySelector('#settings .card'); if (c) c.scrollTop = 0;
 }
 function initModalDrag() {
   // Ziehbereiche der Fensterleiste schlucken sonst Klicks auf Dialoge, die darüber liegen
@@ -1802,7 +1842,11 @@ function renderSettings() {
   renderExtras();
 }
 function changePrefs() { applyPrefs(); renderSettings(); savePrefs(); }
-function openSettings() { renderSettings(); $('#settings').hidden = false; $('#setDone').focus(); }
+function openSettings() {
+  renderSettings(); $('#settings').hidden = false;
+  $('#setDone').focus({ preventScroll: true });
+  const c = document.querySelector('#settings .card'); if (c) c.scrollTop = 0;
+}
 function closeSettings() { $('#settings').hidden = true; }
 
 function bindSettings() {

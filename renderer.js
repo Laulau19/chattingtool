@@ -11,7 +11,7 @@ const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false
 const defButtons = () => [60, 600, 3600, 86400].map((secs) => ({ type: 'timeout', secs, reason: '', label: '' }))
   .concat([{ type: 'ban', reason: '', label: '' }, { type: 'unban', reason: '', label: '' }]);
 const defDocks = () => ({
-  channels: { edge: 'left', w: 230, h: 50 },
+  channels: { edge: 'top', w: 230, h: 46 },
   account: { edge: 'composer', w: 230, h: 38 },
   mod: { edge: 'head', scale: 1 }
 });
@@ -41,7 +41,9 @@ function normPrefs(p) {
   out.usercardButtons = Array.isArray(p.usercardButtons) ? p.usercardButtons.map((b) => ({ ...b })) : defButtons();
   out.pauseKey = p.pauseKey && p.pauseKey.code ? p.pauseKey : null;
   if ((Number(p.layoutV) || 1) < 2 && d.account.edge === 'bottom') d.account.edge = 'composer';
-  out.layoutV = 2;
+  const lv = Number(p.layoutV) || 1;
+  if (lv < 3) { d.channels.edge = 'top'; d.channels.h = 46; }
+  out.layoutV = 3;
   out.modbar = p.modbar !== false;
   out.hoverBar = p.hoverBar !== false;
   out.emBttv = p.emBttv !== false;
@@ -53,7 +55,7 @@ function normPrefs(p) {
   out.playerChatW = Number.isFinite(p.playerChatW) ? clampN(p.playerChatW, 260, 900) : 380;
   out.pdOn = { automod: true, activity: true, actions: true, ...(p.pdOn || {}) };
   out.pdW = { automod: 1, activity: 1, actions: 1, ...(p.pdW || {}) };
-  out.pdH = Number.isFinite(p.pdH) ? clampN(p.pdH, 110, 520) : 170;
+  out.pdH = Number.isFinite(p.pdH) && !(lv < 3 && p.pdH === 170) ? clampN(p.pdH, 110, 520) : 260;
   out.docks = d;
   return out;
 }
@@ -1336,7 +1338,7 @@ function applyDocks() {
 
 /* ---------- Mod-Docks unter dem Player (AutoMod, Aktivitaet, Mod-Aktionen) ---------- */
 const PD = ['actions', 'activity', 'automod'];
-const PD_DEF = { on: { automod: true, activity: true, actions: true }, w: { automod: 1, activity: 1, actions: 1 }, h: 170 };
+const PD_DEF = { on: { automod: true, activity: true, actions: true }, w: { automod: 1, activity: 1, actions: 1 }, h: 260 };
 
 /* kleine Linien-Symbole fuer die Mod-Docks (Feather-Stil) */
 /* Pixel-Icons (icons.js); Namen der alten Linien-Symbole werden auf das Pixel-Set abgebildet */
@@ -1789,7 +1791,7 @@ function renderA2() {
 }
 function paintStaticIcons() {
   const set = (sel, name, size) => { const e = document.querySelector(sel); if (e) e.innerHTML = pxSvg(name, size); };
-  set('#logo', 'chat', 20); set('#addBtn', 'plus', 18); set('#setBtn', 'gear', 18); set('#pinbar .pin-ic', 'pin', 13);
+  set('#logo', 'chat', 24); set('#setBtn', 'gear', 24); set('#pinbar .pin-ic', 'pin', 13);
 }
 function applyPrefs() {
   const p = S.prefs, root = document.documentElement;

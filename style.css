@@ -2,7 +2,7 @@
 :root{
   --bg:#fcfcfd; --bg2:#f3f3f6; --side:#f6f6f8; --line:rgba(24,24,40,.09);
   --text:#1b1b22; --dim:#777781; --accent:#6a4cf2; --hover:rgba(24,24,40,.05); --sel:rgba(106,76,242,.12);
-  --red:#e0485a; --yellow:#c99a2e; --green:#1f9d63; --purple:#6a4cf2; --shadow:0 10px 30px rgba(30,20,70,.16);
+  --red:#ff3b30; --yellow:#ffcc00; --green:#34c759; --purple:#9146ff; --shadow:0 10px 30px rgba(30,20,70,.16);
   --accent2:#edc54f; --a2t:color-mix(in srgb,var(--accent2) 58%,#000); --ic-accent:currentColor;
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --px:"Pixelify",ui-monospace,monospace;
@@ -10,11 +10,11 @@
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){--bg:#151518;--bg2:#1d1d21;--side:#19191c;--line:rgba(255,255,255,.075);--text:#e8e8ed;--dim:#868691;
-    --accent:#8e7bff;--hover:rgba(255,255,255,.05);--sel:rgba(142,123,255,.17);--red:#ee6571;--yellow:#e6c273;--green:#52c68f;--purple:#8e7bff;
+    --accent:#8e7bff;--hover:rgba(255,255,255,.05);--sel:rgba(142,123,255,.17);--red:#ff453a;--yellow:#ffd60a;--green:#30d158;--purple:#a970ff;
     --shadow:0 10px 30px rgba(0,0,0,.45);--a2t:var(--accent2);color-scheme:dark}
 }
 :root[data-theme="dark"]{--bg:#151518;--bg2:#1d1d21;--side:#19191c;--line:rgba(255,255,255,.075);--text:#e8e8ed;--dim:#868691;
-  --accent:#8e7bff;--hover:rgba(255,255,255,.05);--sel:rgba(142,123,255,.17);--red:#ee6571;--yellow:#e6c273;--green:#52c68f;--purple:#8e7bff;
+  --accent:#8e7bff;--hover:rgba(255,255,255,.05);--sel:rgba(142,123,255,.17);--red:#ff453a;--yellow:#ffd60a;--green:#30d158;--purple:#a970ff;
   --shadow:0 10px 30px rgba(0,0,0,.45);--a2t:var(--accent2);color-scheme:dark}
 
 *{box-sizing:border-box}
@@ -483,7 +483,7 @@ html,body{font-feature-settings:"cv11","ss01"}
 .dock-handle{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;font-weight:600;color:var(--dim);padding-top:10px}
 #chlist{padding:2px 10px}
 #chlist li{padding:7px 12px;border-radius:10px;font-size:13.5px}
-#chlist li.sel{background:var(--sel);font-weight:600}
+#chlist li.sel{background:color-mix(in srgb,var(--accent2) 26%,transparent);font-weight:600}
 #chlist .dot{border-radius:2px;min-width:7px;height:7px}
 .ibtn{border-radius:10px;background:var(--bg2)}
 #addch{border-radius:10px}
@@ -501,13 +501,7 @@ html,body{font-feature-settings:"cv11","ss01"}
 /* Chat */
 .msg{padding:3px 16px}
 .time{color:var(--dim);opacity:.8}
-.msg.mention{background:color-mix(in srgb,var(--red) 9%,transparent);box-shadow:inset 2px 0 var(--red)}
-.msg.keyword{background:color-mix(in srgb,var(--yellow) 12%,transparent);box-shadow:inset 2px 0 var(--yellow)}
 .sys{color:var(--dim)}
-.sys.subn,.sys.shout,.sys.reward,.sys.raid,.msg.sp,.msg.sp-hl,.msg.sp-reward,.msg.sp-cheer,.msg.sp-blue,.msg.sp-green,.msg.sp-orange,.msg.sp-purple,.msg.first{
-  background:color-mix(in srgb,var(--accent) 8%,transparent);box-shadow:inset 2px 0 var(--accent);border-left:0;color:var(--text)}
-.spLabel,.msg.sp-hl .spLabel,.msg.sp-reward .spLabel,.msg.sp-cheer .spLabel,.msg.sp-blue .spLabel,.msg.sp-green .spLabel,.msg.sp-orange .spLabel,.msg.sp-purple .spLabel{color:var(--accent)}
-.firstTag{background:var(--sel);color:var(--accent)}
 .actions{border-radius:11px;padding:3px;gap:1px;right:14px;top:-10px;box-shadow:var(--shadow)}
 .actions button{display:grid;place-items:center;width:28px;height:26px;padding:0;border-radius:8px;color:var(--dim)}
 .actions button:hover{background:var(--hover);color:var(--text)}
@@ -520,15 +514,16 @@ html,body{font-feature-settings:"cv11","ss01"}
 #input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--sel)}
 
 /* Mod-Docks */
-#playerDocks{padding:10px;background:var(--bg)}
+#playerDocks{padding:0 10px 10px;background:var(--bg)}
+#pdSplitH{height:10px}
 .pdock{border-radius:14px;background:var(--bg2);border:1px solid var(--line)}
-.pdock header{font-family:var(--px);font-weight:600;font-size:13px;letter-spacing:.2px;padding:8px 12px 6px;border-bottom:0}
+.pdock header{font-family:var(--px);font-weight:600;font-size:13px;letter-spacing:.2px;padding:8px 12px 7px;border-bottom:1px solid var(--line)}
 .pdock header b{font-weight:600}
 .pdock header .cnt{font-family:var(--font);font-size:11px;background:var(--hover);border-radius:8px;padding:0 7px;color:var(--dim)}
 .pdock header .cnt.hot{background:var(--red);color:#fff}
 .pdock header .pdclear{display:inline-grid;place-items:center;padding:3px 5px}
 .pdock header .pdclear:hover{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
-.pdock .pbody{padding:0 6px 6px}
+.pdock .pbody{padding:4px 6px 6px}
 .pi{border-radius:9px;padding:5px 8px}
 .pi:hover{background:var(--hover)}
 .pi.new{background:color-mix(in srgb,var(--red) 10%,transparent);box-shadow:inset 2px 0 var(--red)}
@@ -555,6 +550,8 @@ html,body{font-feature-settings:"cv11","ss01"}
 .card label{font-size:12.5px;color:var(--a2t)}
 .card label.check{color:var(--text)}
 .row .primary{border-radius:10px}
+#setDone{background:var(--accent2);border-color:var(--accent2);color:#1b1b22;font-weight:600}
+#setDone:hover{filter:brightness(1.06)}
 .plain,.row button,.ghost{border-radius:10px}
 .ghost{border:1px solid var(--line);background:var(--bg2);color:var(--text);padding:6px 14px;margin-top:4px}
 .ghost:hover{background:var(--hover)}
@@ -565,3 +562,10 @@ input[type=checkbox],input[type=range]{accent-color:var(--accent2)}
 .swatches .sw{width:28px;height:28px;border-radius:8px;border:2px solid transparent;background:var(--c);cursor:pointer;padding:0;box-shadow:0 0 0 1px var(--line) inset}
 .swatches .sw:hover{transform:translateY(-1px)}
 .swatches .sw.on{border-color:var(--bg);box-shadow:0 0 0 2px var(--c)}
+
+/* Kanalliste oben: Logo links, Einstellungen besser erkennbar */
+#dockChannels[data-orient="h"] .side-top{display:flex;height:auto;padding:0 6px 0 14px;flex:none}
+#dockChannels[data-orient="h"] .app-title{font-size:15px}
+#setBtn{color:var(--text);width:34px;height:34px}
+#setBtn svg{width:24px;height:24px}
+#dockAccount[data-edge="composer"] #setBtn{width:32px;height:32px}

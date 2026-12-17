@@ -43,7 +43,7 @@ function normPrefs(p) {
   if ((Number(p.layoutV) || 1) < 2 && d.account.edge === 'bottom') d.account.edge = 'composer';
   const lv = Number(p.layoutV) || 1;
   if (lv < 3) { d.channels.edge = 'top'; d.channels.h = 46; }
-  out.layoutV = 3;
+  out.layoutV = 4;
   out.modbar = p.modbar !== false;
   out.hoverBar = p.hoverBar !== false;
   out.emBttv = p.emBttv !== false;
@@ -55,7 +55,7 @@ function normPrefs(p) {
   out.playerChatW = Number.isFinite(p.playerChatW) ? clampN(p.playerChatW, 260, 900) : 380;
   out.pdOn = { automod: true, activity: true, actions: true, ...(p.pdOn || {}) };
   out.pdW = { automod: 1, activity: 1, actions: 1, ...(p.pdW || {}) };
-  out.pdH = Number.isFinite(p.pdH) && !(lv < 3 && p.pdH === 170) ? clampN(p.pdH, 110, 520) : 260;
+  out.pdH = Number.isFinite(p.pdH) && !(lv < 4 && (p.pdH === 170 || p.pdH === 260)) ? clampN(p.pdH, 110, 520) : 178;
   out.docks = d;
   return out;
 }
@@ -1338,7 +1338,7 @@ function applyDocks() {
 
 /* ---------- Mod-Docks unter dem Player (AutoMod, Aktivitaet, Mod-Aktionen) ---------- */
 const PD = ['actions', 'activity', 'automod'];
-const PD_DEF = { on: { automod: true, activity: true, actions: true }, w: { automod: 1, activity: 1, actions: 1 }, h: 260 };
+const PD_DEF = { on: { automod: true, activity: true, actions: true }, w: { automod: 1, activity: 1, actions: 1 }, h: 178 };
 
 /* kleine Linien-Symbole fuer die Mod-Docks (Feather-Stil) */
 /* Pixel-Icons (icons.js); Namen der alten Linien-Symbole werden auf das Pixel-Set abgebildet */
@@ -1791,7 +1791,7 @@ function renderA2() {
 }
 function paintStaticIcons() {
   const set = (sel, name, size) => { const e = document.querySelector(sel); if (e) e.innerHTML = pxSvg(name, size); };
-  set('#logo', 'chat', 24); set('#setBtn', 'gear', 24); set('#pinbar .pin-ic', 'pin', 13);
+  set('#logo', 'chat', 24); set('#setBtn', 'winset', 24); set('#pinbar .pin-ic', 'pin', 13);
 }
 function applyPrefs() {
   const p = S.prefs, root = document.documentElement;

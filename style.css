@@ -406,7 +406,7 @@ html[data-view="player"] #settings .card{width:100%;max-width:none;height:100%;m
 .pi:last-child{border-bottom:0}
 .pi{border-bottom:1px solid color-mix(in srgb,var(--text) 14%,transparent)}
 .pi:last-child{border-bottom:0}
-.pdsplit{width:8px;background:transparent;position:relative}
+.pdsplit{width:6px;background:transparent;position:relative}
 .pdsplit::after{content:"";position:absolute;left:3px;top:20%;bottom:20%;width:2px;border-radius:2px;background:transparent}
 .pdsplit:hover::after,.pdsplit.drag::after{background:var(--accent)}
 #pdSplitH{height:8px;background:var(--bg);position:relative}
@@ -514,8 +514,8 @@ html,body{font-feature-settings:"cv11","ss01"}
 #input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--sel)}
 
 /* Mod-Docks */
-#playerDocks{padding:0 10px 10px;background:var(--bg)}
-#pdSplitH{height:10px}
+#playerDocks{padding:3px 6px 6px;background:var(--bg)}
+#pdSplitH{height:6px}
 .pdock{border-radius:14px;background:var(--bg2);border:1px solid var(--line)}
 .pdock header{font-family:var(--px);font-weight:600;font-size:13px;letter-spacing:.2px;padding:8px 12px 7px;border-bottom:1px solid var(--line)}
 .pdock header b{font-weight:600}
@@ -566,6 +566,6 @@ input[type=checkbox],input[type=range]{accent-color:var(--accent2)}
 /* Kanalliste oben: Logo links, Einstellungen besser erkennbar */
 #dockChannels[data-orient="h"] .side-top{display:flex;height:auto;padding:0 6px 0 14px;flex:none}
 #dockChannels[data-orient="h"] .app-title{font-size:15px}
-#setBtn{color:var(--text);width:34px;height:34px}
+#setBtn{color:var(--a2t);width:34px;height:34px}
 #setBtn svg{width:24px;height:24px}
 #dockAccount[data-edge="composer"] #setBtn{width:32px;height:32px}

@@ -99,3 +99,7 @@ BetterTTV- und FrankerFaceZ-Emotes (global und pro Kanal) werden zusätzlich zu 
 - Verschenkte Subs erscheinen im Aktivitaetsfeed als eine Meldung pro Aktion.
 - Eintraege in den Mod-Docks sind durch Linien getrennt; Einstellungen oeffnen immer oben.
 - 2.0.2: Programm-Icon (icon.ico/icon.png) aus dem LauChat-Logo, Einstellungs-Icon als Fenster mit Zahnrad in der Sekundaerfarbe, Mod-Docks fuellen den Platz unter dem Player besser aus.
+
+## Danksagung
+
+Shoutout an [Streamline](https://www.streamlinehq.com) (streamlinehq.com) für die Pixel-Icons, die den Stil der Icons in LauChat geprägt haben.

@@ -115,6 +115,7 @@ function cleanPrefs(p) {
   if (['left', 'right', 'top', 'bottom'].includes(p.dockChannels)) o.dockChannels = p.dockChannels;
   if (['head', 'foot'].includes(p.dockMod)) o.dockMod = p.dockMod;
   if (['chat', 'player'].includes(p.viewMode)) o.viewMode = p.viewMode;
+  if (['basic', 'glass'].includes(p.look)) o.look = p.look;
   if (p.pdOn && typeof p.pdOn === 'object') {
     o.pdOn = {};
     for (const k of ['automod', 'activity', 'actions']) if (typeof p.pdOn[k] === 'boolean') o.pdOn[k] = p.pdOn[k];

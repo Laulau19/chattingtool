@@ -572,3 +572,78 @@ input[type=checkbox],input[type=range]{accent-color:var(--accent2)}
 #setBtn{color:var(--a2t);width:34px;height:34px}
 #setBtn svg{width:24px;height:24px}
 #dockAccount[data-edge="composer"] #setBtn{width:32px;height:32px}
+
+/* ===== v2.1: Bausteine aus dem UI-Kit (Schalter, Slider, Tabs, Tags, Buttons, Tooltips) ===== */
+:root{--k-off:color-mix(in srgb,var(--text) 18%,var(--bg));--k-x:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M18 6 6 18M6 6l12 12'/></svg>");--k-ck:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M20 6 9 17l-5-5'/></svg>")}
+
+/* Schalter statt Haekchen */
+.card input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:34px;height:20px;margin:0;border-radius:99px;background:var(--k-off);cursor:pointer;transition:background .16s}
+.card input[type=checkbox]::before{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .16s}
+.card input[type=checkbox]:checked{background:var(--accent2)}
+.card input[type=checkbox]:checked::before{transform:translateX(14px);background:#1b1b22}
+.card input[type=checkbox]:hover{filter:brightness(1.1)}
+.card input[type=checkbox]:active::before{width:17px}
+.card input[type=checkbox]:checked:active::before{transform:translateX(11px)}
+.card input[type=checkbox]:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+.card label.check{gap:12px}
+
+/* Slider */
+input[type=range]{-webkit-appearance:none;appearance:none;height:20px;background:transparent;margin:4px 0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,var(--accent2) var(--p,0%),var(--k-off) var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:var(--accent2);border:0;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent2) 22%,transparent);transition:box-shadow .12s}
+input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent2) 28%,transparent)}
+input[type=range]:active::-webkit-slider-thumb{box-shadow:0 0 0 7px color-mix(in srgb,var(--accent2) 36%,transparent)}
+
+/* Tabs mit Linie */
+#setTabs{border:0;border-radius:0;background:none;overflow:visible;box-shadow:inset 0 -2px var(--k-off);gap:4px;margin-top:6px}
+#setTabs button{flex:1;border:0;background:none;border-radius:8px 8px 0 0;padding:8px 10px;color:var(--dim);font-weight:500;box-shadow:none;transition:color .14s,background .14s}
+#setTabs button:hover{background:var(--hover);color:var(--text)}
+#setTabs button.on{background:none;color:var(--a2t);font-weight:600;box-shadow:inset 0 -2px var(--accent2)}
+#setTabs button:active{background:color-mix(in srgb,var(--text) 10%,transparent)}
+
+/* Buttons: Normal / Hover / Gedrueckt / Deaktiviert */
+.plain,.row button,.ghost,.uc-btns button,#accBtn,#pdReset{border-radius:8px;padding:6px 14px;transition:background .14s,border-color .14s,color .14s}
+.plain:hover,.row button:hover,.ghost:hover,#accBtn:hover,#pdReset:hover{background:color-mix(in srgb,var(--text) 9%,var(--bg2));border-color:color-mix(in srgb,var(--text) 22%,transparent)}
+.plain:active,.row button:active,.ghost:active,#accBtn:active,#pdReset:active{background:color-mix(in srgb,var(--text) 16%,var(--bg2))}
+button:disabled,.plain:disabled{opacity:.4;pointer-events:none}
+.primary,#setDone{border-radius:8px;transition:filter .14s,transform .08s}
+.primary:hover,#setDone:hover{filter:brightness(1.1)}
+.primary:active,#setDone:active{filter:brightness(.88)}
+.seg{border-radius:10px;padding:2px;gap:2px;border-color:transparent;background:color-mix(in srgb,var(--text) 7%,transparent)}
+.seg button{border:0;border-radius:8px;transition:background .14s,color .14s}
+#setTabs.seg{padding:0;gap:4px}
+
+/* Tags (Aliase, Keywords) */
+.chip{gap:2px;padding:2px 3px 2px 11px;font-size:12.5px;font-weight:500;line-height:20px}
+.chip button{position:relative;width:18px;height:18px;padding:0;font-size:0;color:var(--dim);border-radius:50%;display:inline-grid;place-items:center}
+.chip button::before{content:"";width:10px;height:10px;background:currentColor;-webkit-mask:var(--k-x) center/contain no-repeat;mask:var(--k-x) center/contain no-repeat}
+.chip button:hover{background:color-mix(in srgb,var(--text) 14%,transparent);color:var(--text)}
+
+/* Kreuze als Feather-Linie statt Textzeichen */
+#chlist .x,#replybar button,#pinbar button{font-size:0;display:inline-grid;place-items:center;width:20px;height:20px;padding:0}
+#chlist .x::before,#replybar button::before,#pinbar button::before{content:"";width:12px;height:12px;background:currentColor;-webkit-mask:var(--k-x) center/contain no-repeat;mask:var(--k-x) center/contain no-repeat}
+
+/* Eingabefelder: weicher Fokusring */
+#input:focus,#addch:focus,.card input:focus{outline:none;border-color:var(--accent2);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent2) 22%,transparent)}
+
+/* Tooltips / Popover */
+#menu,#suggest,.actions{border-radius:12px}
+#menu button,.ucItem button{transition:background .12s}
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text) 22%,transparent) transparent}
+
+/* Glas-Look: Kanalleiste und Flaeche hinter den Mod-Docks */
+:root{--glass:color-mix(in srgb,var(--side) 66%,transparent);--glass-line:color-mix(in srgb,var(--text) 11%,transparent);--glass-hi:color-mix(in srgb,#fff 10%,transparent)}
+html[data-look="glass"] #app{background:
+  radial-gradient(700px 120px at 12% 0%,color-mix(in srgb,var(--accent) 32%,transparent),transparent 75%),
+  radial-gradient(520px 110px at 58% 0%,color-mix(in srgb,var(--accent2) 15%,transparent),transparent 75%),
+  radial-gradient(520px 150px at 22% 100%,color-mix(in srgb,var(--accent2) 20%,transparent),transparent 75%),
+  radial-gradient(620px 160px at 62% 100%,color-mix(in srgb,var(--accent) 28%,transparent),transparent 75%),
+  var(--bg)}
+html[data-look="glass"] #dockChannels,html[data-look="glass"] #playerDocks{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25)}
+html[data-look="glass"] #dockChannels{border-color:var(--glass-line);box-shadow:inset 0 -1px 0 var(--glass-hi)}
+html[data-look="glass"] #playerDocks{box-shadow:inset 0 1px 0 var(--glass-hi);border-top:1px solid var(--glass-line)}
+html[data-look="glass"] #dockChannels[data-orient="h"] .chev.prev{background:linear-gradient(to right,color-mix(in srgb,var(--side) 80%,transparent) 45%,transparent)}
+html[data-look="glass"] #dockChannels[data-orient="h"] .chev.next{background:linear-gradient(to left,color-mix(in srgb,var(--side) 80%,transparent) 45%,transparent)}
+html[data-look="glass"] .pdock{background:color-mix(in srgb,var(--bg2) 76%,transparent);border-color:var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-hi)}
+html[data-look="glass"] #playerArea{background:transparent}
+html[data-look="glass"] #playerSlot{background:#000}

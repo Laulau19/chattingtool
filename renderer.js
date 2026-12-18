@@ -7,7 +7,7 @@ const el = (tag, cls, text) => {
   return e;
 };
 const PAL = ['#FF4D4D', '#FF8A3D', '#E6B800', '#4CD964', '#32ADE6', '#5E5CE6', '#BF5AF2', '#FF5C93', '#2EC4B6', '#A3D977'];
-const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true, hoverBar: true, hoverReply: true, hoverDel: true, hoverTo: true, hoverBan: true, emBttv: true, emFfz: true, accent2: '#edc54f' };
+const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true, hoverBar: true, hoverReply: true, hoverDel: true, hoverTo: true, hoverBan: true, emBttv: true, emFfz: true, accent2: '#edc54f', look: 'basic' };
 const defButtons = () => [60, 600, 3600, 86400].map((secs) => ({ type: 'timeout', secs, reason: '', label: '' }))
   .concat([{ type: 'ban', reason: '', label: '' }, { type: 'unban', reason: '', label: '' }]);
 const defDocks = () => ({
@@ -52,6 +52,7 @@ function normPrefs(p) {
   out.hoverReply = p.hoverReply !== false;
   for (const k of ['hoverDel', 'hoverTo', 'hoverBan']) out[k] = p[k] !== undefined ? p[k] !== false : p.hoverMod !== false;
   out.viewMode = p.viewMode === 'player' ? 'player' : 'chat';
+  out.look = p.look === 'glass' ? 'glass' : 'basic';
   out.playerChatW = Number.isFinite(p.playerChatW) ? clampN(p.playerChatW, 260, 900) : 380;
   out.pdOn = { automod: true, activity: true, actions: true, ...(p.pdOn || {}) };
   out.pdW = { automod: 1, activity: 1, actions: 1, ...(p.pdW || {}) };
@@ -1814,6 +1815,7 @@ function paintStaticIcons() {
 function applyPrefs() {
   const p = S.prefs, root = document.documentElement;
   root.style.setProperty('--accent2', p.accent2);
+  root.dataset.look = p.look === 'glass' ? 'glass' : 'basic';
   if (p.theme === 'system') delete root.dataset.theme; else root.dataset.theme = p.theme;
   root.style.setProperty('--fs', p.fontSize + 'px');
   if (p.dividers) root.dataset.dividers = '1'; else delete root.dataset.dividers;
@@ -1832,6 +1834,7 @@ darkMq.addEventListener('change', () => { if (S.prefs.theme === 'system') recolo
 function renderSettings() {
   document.querySelectorAll('#segTheme button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.theme));
   document.querySelectorAll('#segView button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.viewMode));
+  document.querySelectorAll('#segLook button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.look));
   $('#modbarChk').checked = S.prefs.modbar !== false;
   $('#hoverBarChk').checked = S.prefs.hoverBar !== false;
   $('#emBttvChk').checked = S.prefs.emBttv !== false;
@@ -1878,6 +1881,7 @@ function bindSettings() {
   $('#settings').addEventListener('mousedown', (e) => { if (e.target.id === 'settings') closeSettings(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSettings(); });
   document.querySelectorAll('#segView button').forEach((b) => b.addEventListener('click', () => { S.prefs.viewMode = b.dataset.v; changePrefs(); }));
+  document.querySelectorAll('#segLook button').forEach((b) => b.addEventListener('click', () => { S.prefs.look = b.dataset.v; changePrefs(); }));
   document.querySelectorAll('#segTheme button').forEach((b) => b.addEventListener('click', () => { S.prefs.theme = b.dataset.v; changePrefs(); }));
   $('#fsRange').addEventListener('input', (e) => { S.prefs.fontSize = Number(e.target.value); changePrefs(); });
   $('#aliasIn').addEventListener('keydown', (e) => {
@@ -2559,4 +2563,12 @@ function bindUpdates() {
   loadPaintsBulk();
   connect();
   if (!S.user && !S.cfg.channels.length) showLoginOverlay(true);
+})();
+
+/* Slider: gefuellter Teil in der Sekundaerfarbe (UI-Kit) */
+(function(){
+  const paint = (r) => { const mn = +r.min || 0, mx = +r.max || 100; r.style.setProperty('--p', ((+r.value - mn) / (mx - mn) * 100) + '%'); };
+  document.addEventListener('input', (e) => { if (e.target && e.target.type === 'range') paint(e.target); }, true);
+  const all = () => document.querySelectorAll('input[type=range]').forEach(paint);
+  all(); setInterval(all, 1500);
 })();

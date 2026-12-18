@@ -529,7 +529,10 @@ html,body{font-feature-settings:"cv11","ss01"}
 .pi.new{background:color-mix(in srgb,var(--red) 10%,transparent);box-shadow:inset 2px 0 var(--red)}
 .pi.k-raid,.pi.k-sub,.pi.k-gift,.pi.k-cheer{color:var(--text)}
 .pi .who{color:var(--a2t)}
-.ic,.ic.k-follow,.ic.k-sub,.ic.k-gift,.ic.k-raid,.ic.k-cheer,.ic.k-shout,.ic.k-reward,.ic.warn,.ic.good{color:var(--dim)}
+.ic,.ic.k-gift,.ic.k-cheer,.ic.k-shout,.ic.k-reward,.ic.warn,.ic.good{color:var(--dim)}
+.ic.k-sub{color:var(--purple)}
+.ic.k-follow{color:var(--red)}
+.ic.k-raid{color:var(--green)}
 .ic.bad{color:var(--red)}
 .ic.hic{color:var(--text)}
 .pi .btns button,.pi .btns button.ok,.pi .btns button.no{border-radius:8px;padding:2px 11px;font-weight:600;font-size:12px}

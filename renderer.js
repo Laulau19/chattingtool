@@ -930,7 +930,7 @@ function renderList() {
   for (const ch of S.channels.values()) {
     const li = el('li', ch.name === S.active ? 'sel' : '');
     li.append(el('span', 'nm', ch.name));
-    if (ch.unread) li.append(el('span', 'dot' + (ch.mention ? ' m' : '')));
+    if (ch.mention) li.append(el('span', 'dot m'));
     const x = el('button', 'x', '×'); x.type = 'button'; x.title = 'Kanal entfernen';
     x.addEventListener('click', (e) => { e.stopPropagation(); removeChannel(ch.name); });
     li.append(x);
@@ -1353,7 +1353,7 @@ function icon(name, cls) {
 }
 const ACTION_ICON = {
   ban: ['ban', 'bad'], timeout: ['clock', 'warn'], unban: ['check', 'good'], untimeout: ['check', 'good'], delete: ['trash', ''],
-  warn: ['alert', 'warn'], vip: ['diamond', ''], unvip: ['diamond', ''], mod: ['shield', ''], unmod: ['shield', ''],
+  warn: ['alert', 'warn'], warnack: ['check', 'good'], vip: ['diamond', ''], unvip: ['diamond', ''], mod: ['shield', ''], unmod: ['shield', ''],
   raid: ['users', 'good'], unraid: ['users', ''], clear: ['xbox', 'bad'], approve_unban_request: ['check', 'good'], deny_unban_request: ['ban', 'bad'],
   add_blocked_term: ['shield', ''], remove_blocked_term: ['shield', ''], add_permitted_term: ['shield', ''], remove_permitted_term: ['shield', '']
 };
@@ -1533,6 +1533,8 @@ const ES_TYPES = [
     ['moderator:read:unban_requests', 'moderator:manage:unban_requests'], ['moderator:read:banned_users', 'moderator:manage:banned_users'],
     ['moderator:read:chat_messages', 'moderator:manage:chat_messages'], ['moderator:read:warnings', 'moderator:manage:warnings'],
     ['moderator:read:moderators'], ['moderator:read:vips']] },
+  { type: 'channel.warning.send', v: '1', dock: 'actions', scope: [['moderator:read:warnings', 'moderator:manage:warnings']] },
+  { type: 'channel.warning.acknowledge', v: '1', dock: 'actions', scope: [['moderator:read:warnings', 'moderator:manage:warnings']] },
   { type: 'channel.follow', v: '2', dock: 'activity', scope: [['moderator:read:followers']] },
   { type: 'channel.shoutout.create', v: '1', dock: 'chat', scope: [['moderator:read:shoutouts', 'moderator:manage:shoutouts']] },
   { type: 'channel.shoutout.receive', v: '1', dock: 'chat', scope: [['moderator:read:shoutouts', 'moderator:manage:shoutouts']] },
@@ -1610,6 +1612,14 @@ async function esSubscribe(ch) {
   }
   if (S.active === ch.name) renderPD();
 }
+/* Verwarnungen kommen sowohl als channel.moderate (warn) als auch als channel.warning.send: nur einmal anzeigen */
+function warnSeen(ch, user) {
+  const m = ch.warnSeen || (ch.warnSeen = new Map()), k = String(user || '').toLowerCase(), now = Date.now();
+  const hit = m.get(k) && now - m.get(k) < 15000;
+  if (!hit) m.set(k, now);
+  if (m.size > 50) m.delete(m.keys().next().value);
+  return hit;
+}
 function esEvent(type, e, ts) {
   const ch = S.channels.get((e.broadcaster_user_login || '').toLowerCase());
   if (!ch) return;
@@ -1626,7 +1636,15 @@ function esEvent(type, e, ts) {
     const it = feedOf(ch).automod.get(e.message_id);
     if (it) { it.status = e.status === 'approved' ? 'approved' : 'denied'; it.by = e.moderator_user_login; if (S.active === ch.name) renderPD('automod'); }
   } else if (type === 'channel.moderate') {
-    pushFeed(ch, 'actions', { act: (e.action || '').replace(/^shared_chat_/, ''), mod: e.moderator_user_name || e.moderator_user_login, text: fmtModAction(e, ts) });
+    const act = (e.action || '').replace(/^shared_chat_/, '');
+    if (act === 'warn' && warnSeen(ch, (e.warn || {}).user_login || (e.warn || {}).user_name)) return;
+    pushFeed(ch, 'actions', { act, mod: e.moderator_user_name || e.moderator_user_login, text: fmtModAction(e, ts) });
+  } else if (type === 'channel.warning.send') {
+    if (warnSeen(ch, e.user_login || e.user_name)) return;
+    const rules = (e.chat_rules_cited || []).length ? ' · Regeln: ' + e.chat_rules_cited.join(', ') : '';
+    pushFeed(ch, 'actions', { act: 'warn', mod: e.moderator_user_name || e.moderator_user_login, text: `verwarnte ${e.user_login || e.user_name}${e.reason ? ' (' + e.reason + ')' : ''}${rules}` });
+  } else if (type === 'channel.warning.acknowledge') {
+    pushFeed(ch, 'actions', { act: 'warnack', mod: e.user_name || e.user_login, text: 'hat die Verwarnung bestätigt' });
   } else if (type === 'channel.shoutout.create') {
     const txt = `${e.moderator_user_name} hat einen Shoutout an ${e.to_broadcaster_user_name} gegeben${e.viewer_count != null ? ' (' + e.viewer_count + ' Zuschauer)' : ''}.`;
     addSystem(ch, txt, 'special shout');

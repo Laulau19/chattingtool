@@ -1542,7 +1542,6 @@ async function resolveAutomod(it, action) {
 const SIDE = {
   unban: { title: 'Unban-Anfragen', ic: 'ban' },
   susp: { title: 'Verdächtige User', ic: 'eye' },
-  poll: { title: 'Umfragen', ic: 'monitor' },
   pred: { title: 'Vorhersagen', ic: 'star' },
   rew: { title: 'Kanalbelohnungen', ic: 'gift' }
 };
@@ -1599,7 +1598,7 @@ function renderSide() {
   const on = pdShown() && S.prefs.pdOn.side !== false && !!ch;
   rail.hidden = !on;
   if (!on) return;
-  for (const k of ['unban', 'poll', 'pred']) sideLoad(k);
+  for (const k of ['unban', 'pred']) sideLoad(k);
   rail.replaceChildren();
   for (const k of SIDE_KEYS) {
     const b = el('button', 'rb');
@@ -1628,9 +1627,6 @@ const ES_TYPES = [
   { type: 'channel.unban_request.resolve', v: '1', dock: 'side', key: 'unban', scope: [['moderator:read:unban_requests', 'moderator:manage:unban_requests']] },
   { type: 'channel.suspicious_user.update', v: '1', dock: 'side', key: 'susp', scope: [['moderator:read:suspicious_users', 'moderator:manage:suspicious_users']] },
   { type: 'channel.suspicious_user.message', v: '1', dock: 'side', key: 'susp', scope: [['moderator:read:suspicious_users', 'moderator:manage:suspicious_users']] },
-  { type: 'channel.poll.begin', v: '1', dock: 'side', key: 'poll', cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
-  { type: 'channel.poll.progress', v: '1', dock: 'side', key: 'poll', cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
-  { type: 'channel.poll.end', v: '1', dock: 'side', key: 'poll', cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
   { type: 'channel.prediction.begin', v: '1', dock: 'side', key: 'pred', cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
   { type: 'channel.prediction.progress', v: '1', dock: 'side', key: 'pred', cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
   { type: 'channel.prediction.lock', v: '1', dock: 'side', key: 'pred', cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },

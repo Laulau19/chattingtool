@@ -233,6 +233,11 @@ ipcMain.on('side:open', (_e, o) => {
     if (!ok) { e2.preventDefault(); openExternal(u); }
   });
   wc.on('page-title-updated', (e2) => e2.preventDefault());
+  // Twitch im Dark Mode: Theme-Einstellung der Seite setzen und einmal neu laden
+  wc.on('dom-ready', () => {
+    wc.executeJavaScript("(function(){try{if(localStorage.getItem('twilight.theme')!=='1'){localStorage.setItem('twilight.theme','1');return true;}}catch(e){}return false;})()")
+      .then((changed) => { if (changed && !wc.isDestroyed()) wc.reload(); }).catch(() => {});
+  });
   w.on('closed', () => { if (sideWins.get(o.kind) === w) sideWins.delete(o.kind); });
   sideWins.set(o.kind, w);
   wc.loadURL(url);

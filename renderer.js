@@ -929,9 +929,10 @@ function renderList() {
   const ul = $('#chlist');
   ul.replaceChildren();
   for (const ch of S.channels.values()) {
-    const li = el('li', ch.name === S.active ? 'sel' : '');
+    const li = el('li', (ch.name === S.active ? 'sel' : '') + (ch.mention && ch.name !== S.active ? ' ping' : ''));
     li.append(el('span', 'nm', ch.name));
     if (ch.mention) li.append(el('span', 'dot m'));
+    if (li.classList.contains('ping')) li.style.animationDelay = -(performance.now() % 1400) + 'ms';
     const x = el('button', 'x', '×'); x.type = 'button'; x.title = 'Kanal entfernen';
     x.addEventListener('click', (e) => { e.stopPropagation(); removeChannel(ch.name); });
     li.append(x);
@@ -1531,9 +1532,9 @@ async function resolveAutomod(it, action) {
 const SIDE = {
   unban: { title: 'Unban-Anfragen', ic: 'ban' },
   susp: { title: 'Verdächtige User', ic: 'eye' },
-  poll: { title: 'Umfragen', ic: 'monitor', own: true },
-  pred: { title: 'Vorhersagen', ic: 'star', own: true },
-  rew: { title: 'Kanalbelohnungen', ic: 'gift', own: true }
+  poll: { title: 'Umfragen', ic: 'monitor' },
+  pred: { title: 'Vorhersagen', ic: 'star' },
+  rew: { title: 'Kanalbelohnungen', ic: 'gift' }
 };
 const SIDE_KEYS = Object.keys(SIDE);
 const sideOf = (ch) => ch.side || (ch.side = { unban: [], susp: [], poll: null, pred: null, rew: [], loaded: {}, err: {}, busy: {} });
@@ -1561,15 +1562,15 @@ async function sideLoad(key) {
       const j = await helix('GET', '/moderation/unban_requests', { broadcaster_id: ch.id, moderator_id: S.user.id, status: 'pending', first: 50 });
       const ids = new Set(s.unban.map((x) => x.id));
       for (const r of (j.data || [])) if (!ids.has(r.id)) s.unban.push(normUnban(r));
-    } else if (key === 'poll' && isOwnCh(ch)) {
+    } else if (key === 'poll') {
       const j = await helix('GET', '/polls', { broadcaster_id: ch.id, first: 1 });
       if (j.data && j.data[0] && !s.poll) s.poll = normPoll(j.data[0], true);
-    } else if (key === 'pred' && isOwnCh(ch)) {
+    } else if (key === 'pred') {
       const j = await helix('GET', '/predictions', { broadcaster_id: ch.id, first: 1 });
       if (j.data && j.data[0] && !s.pred) s.pred = normPred(j.data[0]);
     }
     delete s.err[key];
-  } catch (e) { s.loaded[key] = false; s.err[key] = /scope|permission|403|401/i.test(e.message) ? RELOGIN : e.message; }
+  } catch (e) { setTimeout(() => { s.loaded[key] = false; }, 30000); s.err[key] = /scope|permission|403|401/i.test(e.message) ? RELOGIN : e.message; }
   if (cur() === ch) renderSide();
 }
 async function sideDo(key, fn) {
@@ -1634,7 +1635,6 @@ const fmtLeft = (t) => { const s = Math.max(0, Math.round((t - Date.now()) / 100
 
 function sideBody(key, ch, s, body) {
   const btn = (cls, label, fn) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', fn); return b; };
-  if (SIDE[key].own && !isOwnCh(ch)) { body.append(el('div', 'pnote', SIDE[key].title + ' kann Twitch nur im eigenen Kanal verwalten. Öffne deinen eigenen Kanal.')); return; }
   if (s.err[key]) body.append(el('div', 'pnote err', s.err[key]));
   if (key === 'unban') {
     const note = el('input', 'sres'); note.placeholder = 'Begründung für den User (optional)'; note.maxLength = 500;
@@ -1775,17 +1775,17 @@ const ES_TYPES = [
   { type: 'channel.unban_request.resolve', v: '1', dock: 'side', key: 'unban', scope: [['moderator:read:unban_requests', 'moderator:manage:unban_requests']] },
   { type: 'channel.suspicious_user.update', v: '1', dock: 'side', key: 'susp', scope: [['moderator:read:suspicious_users', 'moderator:manage:suspicious_users']] },
   { type: 'channel.suspicious_user.message', v: '1', dock: 'side', key: 'susp', scope: [['moderator:read:suspicious_users', 'moderator:manage:suspicious_users']] },
-  { type: 'channel.poll.begin', v: '1', dock: 'side', key: 'poll', own: true, cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
-  { type: 'channel.poll.progress', v: '1', dock: 'side', key: 'poll', own: true, cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
-  { type: 'channel.poll.end', v: '1', dock: 'side', key: 'poll', own: true, cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
-  { type: 'channel.prediction.begin', v: '1', dock: 'side', key: 'pred', own: true, cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
-  { type: 'channel.prediction.progress', v: '1', dock: 'side', key: 'pred', own: true, cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
-  { type: 'channel.prediction.lock', v: '1', dock: 'side', key: 'pred', own: true, cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
-  { type: 'channel.prediction.end', v: '1', dock: 'side', key: 'pred', own: true, cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
+  { type: 'channel.poll.begin', v: '1', dock: 'side', key: 'poll', cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
+  { type: 'channel.poll.progress', v: '1', dock: 'side', key: 'poll', cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
+  { type: 'channel.poll.end', v: '1', dock: 'side', key: 'poll', cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
+  { type: 'channel.prediction.begin', v: '1', dock: 'side', key: 'pred', cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
+  { type: 'channel.prediction.progress', v: '1', dock: 'side', key: 'pred', cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
+  { type: 'channel.prediction.lock', v: '1', dock: 'side', key: 'pred', cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
+  { type: 'channel.prediction.end', v: '1', dock: 'side', key: 'pred', cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
   { type: 'channel.follow', v: '2', dock: 'activity', scope: [['moderator:read:followers']] },
   { type: 'channel.shoutout.create', v: '1', dock: 'chat', scope: [['moderator:read:shoutouts', 'moderator:manage:shoutouts']] },
   { type: 'channel.shoutout.receive', v: '1', dock: 'chat', scope: [['moderator:read:shoutouts', 'moderator:manage:shoutouts']] },
-  { type: 'channel.channel_points_custom_reward_redemption.add', v: '1', dock: 'chat', own: true, scope: [['channel:read:redemptions', 'channel:manage:redemptions']] }
+  { type: 'channel.channel_points_custom_reward_redemption.add', v: '1', dock: 'chat', scope: [['channel:read:redemptions', 'channel:manage:redemptions']] }
 ];
 const RELOGIN = 'Berechtigung fehlt. Bitte in den Einstellungen abmelden und neu anmelden.';
 const subKey = (ch) => ch.name + (pdShown() ? [...PD, 'side'].map((k) => (S.prefs.pdOn[k] ? 1 : 0)).join('') : 'x');
@@ -1845,8 +1845,7 @@ async function esSubscribe(ch) {
   const f = feedOf(ch); f.err = {};
   for (const t of ES_TYPES) {
     const slot = t.dock === 'side' ? t.key : t.dock;
-    if (t.dock === 'chat' ? (t.own && ch.id !== S.user.id) : !(pdShown() && S.prefs.pdOn[t.dock] !== false && S.prefs.pdOn[t.dock] !== undefined)) continue;
-    if (t.dock !== 'chat' && t.own && ch.id !== S.user.id) continue;
+    if (t.dock === 'chat' ? (false) : !(pdShown() && S.prefs.pdOn[t.dock] !== false && S.prefs.pdOn[t.dock] !== undefined)) continue;
     if (S.scopes && S.scopes.length && !t.scope.every((anyOf) => anyOf.some((s) => S.scopes.includes(s)))) { if (t.dock !== 'chat') f.err[slot] = RELOGIN; continue; }
     try {
       const r = await helix('POST', '/eventsub/subscriptions', null, {

@@ -71,6 +71,8 @@ BetterTTV- und FrankerFaceZ-Emotes (global und pro Kanal) werden zusätzlich zu 
 - 2.0.3: Aktivitaetsfeed-Icons farbig (Sub lila, Follow rot, Raid gruen), kein lila Punkt mehr in der Kanalliste (nur noch der rote Erwaehnungs-Punkt), Verwarnungen erscheinen in den Mod-Aktionen (auch die Bestaetigung durch den User). Fuer Verwarnungen einmal abmelden und neu anmelden.
 - 2.1.0: Bausteine aus dem Figma-UI-Kit: Schalter statt Haekchen, Slider mit gefuelltem Verlauf, Tabs mit Linie, Buttons mit Hover/Gedrueckt, Tags als Pillen, Linien-Kreuze, weicher Fokusring. Neu: Einstellungen > Ansicht > Look: Basic (wie bisher) oder Glassy (leichter Glas-Effekt hinter Kanalleiste und Mod-Docks).
 - 2.2.0: Neue Seitenleiste rechts neben AutoMod (Unban-Anfragen annehmen oder ablehnen, verdaechtige User, Umfragen, Vorhersagen, Kanalbelohnungen; die letzten drei nur im eigenen Kanal, so will es Twitch). Rechtsklick auf einen Namen im AutoMod oeffnet die Usercard. Der Neustarten-Button ist in der Sekundaerfarbe. Fuer die neuen Funktionen einmal abmelden und neu anmelden.
+- 2.2.1: Die Seitenleiste funktioniert jetzt auch als Mod in fremden Kanaelen (Umfragen, Vorhersagen und Kanalbelohnungen sind nicht mehr auf den eigenen Kanal beschraenkt). Lehnt Twitch eine Aktion ab, steht die Fehlermeldung im Fach.
+- 2.2.2: Ein Kanal in der Kanalliste blinkt in der Sekundaerfarbe, sobald dein voller Username darin geschrieben wird (nur in nicht aktiven Kanaelen, hoert auf, sobald du ihn oeffnest; bei reduzierter Bewegung statt Blinken eine feste Faerbung).
 
 ## Danksagung
 

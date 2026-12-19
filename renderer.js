@@ -54,7 +54,7 @@ function normPrefs(p) {
   out.viewMode = p.viewMode === 'player' ? 'player' : 'chat';
   out.look = p.look === 'glass' ? 'glass' : 'basic';
   out.playerChatW = Number.isFinite(p.playerChatW) ? clampN(p.playerChatW, 260, 900) : 380;
-  out.pdOn = { automod: true, activity: true, actions: true, ...(p.pdOn || {}) };
+  out.pdOn = { automod: true, activity: true, actions: true, side: true, ...(p.pdOn || {}) };
   out.pdW = { automod: 1, activity: 1, actions: 1, ...(p.pdW || {}) };
   out.pdH = Number.isFinite(p.pdH) && !(lv < 4 && (p.pdH === 170 || p.pdH === 260)) ? clampN(p.pdH, 110, 520) : 178;
   out.docks = d;
@@ -1339,7 +1339,7 @@ function applyDocks() {
 
 /* ---------- Mod-Docks unter dem Player (AutoMod, Aktivitaet, Mod-Aktionen) ---------- */
 const PD = ['actions', 'activity', 'automod'];
-const PD_DEF = { on: { automod: true, activity: true, actions: true }, w: { automod: 1, activity: 1, actions: 1 }, h: 178 };
+const PD_DEF = { on: { automod: true, activity: true, actions: true, side: true }, w: { automod: 1, activity: 1, actions: 1 }, h: 178 };
 
 /* kleine Linien-Symbole fuer die Mod-Docks (Feather-Stil) */
 /* Pixel-Icons (icons.js); Namen der alten Linien-Symbole werden auf das Pixel-Set abgebildet */
@@ -1366,7 +1366,7 @@ function pushFeed(ch, kind, item) {
   if (a.length > 200) a.length = 200;
   if (S.active === ch.name) renderPD(kind);
 }
-const pdShown = () => S.prefs.viewMode === 'player' && PD.some((k) => S.prefs.pdOn[k]) && !!S.user && !!cur() && !!cur().me && !!cur().me.mod;
+const pdShown = () => S.prefs.viewMode === 'player' && [...PD, 'side'].some((k) => S.prefs.pdOn[k]) && !!S.user && !!cur() && !!cur().me && !!cur().me.mod;
 const fmtSecs = (s) => { s = Math.max(1, Math.round(s)); return s < 60 || s % 60 ? s + ' Sek' : fmtDur(s); };
 
 const planName = (p) => ({ Prime: 'Prime', '1000': 'Tier 1', '2000': 'Tier 2', '3000': 'Tier 3' }[p] || '');
@@ -1464,7 +1464,10 @@ function pdRow(kind, it) {
   else { const ai = ACTION_ICON[it.act] || ['sliders', '']; row.append(icon(ai[0], ai[1])); }
   row.append(el('span', 't', fmtTime(it.ts)));
   if (kind === 'automod') {
-    row.append(el('span', 'who', it.name + ': '), document.createTextNode(it.text));
+    const who = el('span', 'who', it.name + ': ');
+    who.title = 'Rechtsklick: Usercard';
+    who.addEventListener('contextmenu', (e) => { const c = cur(); if (c) openUserCard(e, c, { name: it.name, login: it.login || it.name, uid: it.uid || '', color: '' }); });
+    row.append(who, document.createTextNode(it.text));
     row.append(el('span', 'why', it.why));
     if (it.status === 'pending') {
       const b = el('div', 'btns');
@@ -1487,7 +1490,7 @@ function pdRow(kind, it) {
   return row;
 }
 function renderPD(kind) {
-  if (!kind) { PD.forEach(renderPD); return; }
+  if (!kind) { PD.forEach(renderPD); renderSide(); return; }
   const dock = $('#pd-' + kind), body = dock.querySelector('.pbody'), cnt = dock.querySelector('.cnt');
   const ch = cur();
   body.replaceChildren();
@@ -1524,6 +1527,238 @@ async function resolveAutomod(it, action) {
   }
 }
 
+/* ===== Seitenleiste neben AutoMod: Unban-Anfragen, Verdaechtige, Umfragen, Vorhersagen, Belohnungen ===== */
+const SIDE = {
+  unban: { title: 'Unban-Anfragen', ic: 'ban' },
+  susp: { title: 'Verdächtige User', ic: 'eye' },
+  poll: { title: 'Umfragen', ic: 'monitor', own: true },
+  pred: { title: 'Vorhersagen', ic: 'star', own: true },
+  rew: { title: 'Kanalbelohnungen', ic: 'gift', own: true }
+};
+const SIDE_KEYS = Object.keys(SIDE);
+const sideOf = (ch) => ch.side || (ch.side = { unban: [], susp: [], poll: null, pred: null, rew: [], loaded: {}, err: {}, busy: {} });
+const isOwnCh = (ch) => !!(S.user && ch && ch.id === S.user.id);
+const sideStatus = (v) => String(v || '').toUpperCase();
+const normPoll = (e, end) => ({
+  id: e.id, title: e.title, status: end ? sideStatus(e.status) : (e.status ? sideStatus(e.status) : 'ACTIVE'),
+  choices: (e.choices || []).map((c) => ({ id: c.id, title: c.title, votes: c.votes != null ? c.votes : (c.channel_points_votes || 0) + (c.bits_votes || 0) })),
+  endsAt: e.ends_at ? Date.parse(e.ends_at) : (e.started_at && e.duration ? Date.parse(e.started_at) + e.duration * 1000 : 0)
+});
+const normPred = (e, status) => ({
+  id: e.id, title: e.title, status: status || sideStatus(e.status) || 'ACTIVE', win: e.winning_outcome_id || null,
+  outcomes: (e.outcomes || []).map((o) => ({ id: o.id, title: o.title, users: o.users || 0, points: o.channel_points || 0 })),
+  locksAt: e.locks_at ? Date.parse(e.locks_at) : (e.created_at && e.prediction_window ? Date.parse(e.created_at) + e.prediction_window * 1000 : 0)
+});
+const normUnban = (e) => ({ id: e.id, uid: e.user_id, login: e.user_login, name: e.user_name || e.user_login, text: e.text || '', ts: Date.parse(e.created_at) || Date.now(), status: e.status || 'pending', by: e.moderator_login || e.moderator_user_login || '' });
+
+async function sideLoad(key) {
+  const ch = cur(); if (!ch || !S.user) return;
+  const s = sideOf(ch);
+  if (s.loaded[key]) return;
+  s.loaded[key] = true;
+  try {
+    if (key === 'unban') {
+      const j = await helix('GET', '/moderation/unban_requests', { broadcaster_id: ch.id, moderator_id: S.user.id, status: 'pending', first: 50 });
+      const ids = new Set(s.unban.map((x) => x.id));
+      for (const r of (j.data || [])) if (!ids.has(r.id)) s.unban.push(normUnban(r));
+    } else if (key === 'poll' && isOwnCh(ch)) {
+      const j = await helix('GET', '/polls', { broadcaster_id: ch.id, first: 1 });
+      if (j.data && j.data[0] && !s.poll) s.poll = normPoll(j.data[0], true);
+    } else if (key === 'pred' && isOwnCh(ch)) {
+      const j = await helix('GET', '/predictions', { broadcaster_id: ch.id, first: 1 });
+      if (j.data && j.data[0] && !s.pred) s.pred = normPred(j.data[0]);
+    }
+    delete s.err[key];
+  } catch (e) { s.loaded[key] = false; s.err[key] = /scope|permission|403|401/i.test(e.message) ? RELOGIN : e.message; }
+  if (cur() === ch) renderSide();
+}
+async function sideDo(key, fn) {
+  const ch = cur(); if (!ch) return;
+  const s = sideOf(ch);
+  if (s.busy[key]) return;
+  s.busy[key] = true; delete s.err[key]; renderSide();
+  try { await fn(ch, s); } catch (e) { s.err[key] = e.message; }
+  s.busy[key] = false;
+  if (cur() === ch) renderSide();
+}
+const resolveUnban = (it, status) => sideDo('unban', async (ch) => {
+  const note = $('#pd-side .sres');
+  const q = { broadcaster_id: ch.id, moderator_id: S.user.id, unban_request_id: it.id, status };
+  if (note && note.value.trim()) q.resolution_text = note.value.trim().slice(0, 500);
+  await helix('PATCH', '/moderation/unban_requests', q);
+  it.status = status; it.by = S.user.login;
+});
+const pollEnd = () => sideDo('poll', async (ch, s) => { if (!s.poll) return; await helix('PATCH', '/polls', null, { broadcaster_id: ch.id, id: s.poll.id, status: 'TERMINATED' }); s.poll.status = 'TERMINATED'; });
+const predSet = (status, outcome) => sideDo('pred', async (ch, s) => {
+  if (!s.pred) return;
+  const body = { broadcaster_id: ch.id, id: s.pred.id, status };
+  if (outcome) body.winning_outcome_id = outcome;
+  await helix('PATCH', '/predictions', null, body);
+  s.pred.status = status; if (outcome) s.pred.win = outcome;
+});
+const redeemSet = (it, status) => sideDo('rew', async (ch) => {
+  await helix('PATCH', '/channel_points/custom_rewards/redemptions', { id: it.id, broadcaster_id: ch.id, reward_id: it.rewardId }, { status });
+  it.status = status;
+});
+
+function sideForm(key) {
+  const f = el('form', 'sform');
+  const t = el('input'); t.placeholder = key === 'poll' ? 'Frage (max. 60 Zeichen)' : 'Frage (max. 45 Zeichen)'; t.maxLength = key === 'poll' ? 60 : 45;
+  const o = el('textarea'); o.rows = 3; o.placeholder = (key === 'poll' ? 'Optionen, eine pro Zeile (2 bis 5)' : 'Ergebnisse, eins pro Zeile (2 bis 10)');
+  const d = el('select');
+  const opts = key === 'poll' ? [['60', '1 Min.'], ['120', '2 Min.'], ['300', '5 Min.'], ['600', '10 Min.']] : [['60', '1 Min.'], ['120', '2 Min.'], ['300', '5 Min.'], ['600', '10 Min.']];
+  opts.forEach(([v, l]) => { const x = el('option', null, l); x.value = v; d.append(x); });
+  d.value = '120';
+  const go = el('button', 'plain primary', key === 'poll' ? 'Umfrage starten' : 'Vorhersage starten'); go.type = 'submit';
+  f.append(t, o, d, go);
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const title = t.value.trim(), list = o.value.split('\n').map((x) => x.trim()).filter(Boolean);
+    sideDo(key, async (ch, s) => {
+      const max = key === 'poll' ? 5 : 10;
+      if (!title) throw new Error('Bitte eine Frage eingeben.');
+      if (list.length < 2 || list.length > max) throw new Error('Bitte 2 bis ' + max + ' Zeilen eingeben.');
+      if (list.some((x) => x.length > 25)) throw new Error('Jede Zeile darf höchstens 25 Zeichen haben.');
+      if (key === 'poll') {
+        const j = await helix('POST', '/polls', null, { broadcaster_id: ch.id, title, choices: list.map((x) => ({ title: x })), duration: Number(d.value) });
+        if (j.data && j.data[0]) s.poll = normPoll(j.data[0], true);
+      } else {
+        const j = await helix('POST', '/predictions', null, { broadcaster_id: ch.id, title, outcomes: list.map((x) => ({ title: x })), prediction_window: Number(d.value) });
+        if (j.data && j.data[0]) s.pred = normPred(j.data[0]);
+      }
+    });
+  });
+  return f;
+}
+const fmtLeft = (t) => { const s = Math.max(0, Math.round((t - Date.now()) / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+function sideBody(key, ch, s, body) {
+  const btn = (cls, label, fn) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', fn); return b; };
+  if (SIDE[key].own && !isOwnCh(ch)) { body.append(el('div', 'pnote', SIDE[key].title + ' kann Twitch nur im eigenen Kanal verwalten. Öffne deinen eigenen Kanal.')); return; }
+  if (s.err[key]) body.append(el('div', 'pnote err', s.err[key]));
+  if (key === 'unban') {
+    const note = el('input', 'sres'); note.placeholder = 'Begründung für den User (optional)'; note.maxLength = 500;
+    body.append(note);
+    const items = s.unban.slice().sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.ts - a.ts);
+    if (!items.length) body.append(el('div', 'pnote', 'Keine offenen Unban-Anfragen.'));
+    for (const it of items.slice(0, 60)) {
+      const row = el('div', 'pi' + (it.status === 'pending' ? ' new' : ' done'));
+      row.append(icon('ban', 'bad'), el('span', 't', fmtTime(it.ts)), el('span', 'who', it.name + ': '), document.createTextNode(it.text || '(ohne Text)'));
+      if (it.status === 'pending') {
+        const b = el('div', 'btns');
+        b.append(btn('ok', 'Annehmen', () => resolveUnban(it, 'approved')), btn('no', 'Ablehnen', () => resolveUnban(it, 'denied')));
+        row.append(b);
+      } else row.append(el('span', 'why', ({ approved: 'Angenommen', denied: 'Abgelehnt', canceled: 'Zurückgezogen' }[it.status] || it.status) + (it.by ? ' von ' + it.by : '')));
+      body.append(row);
+    }
+  } else if (key === 'susp') {
+    if (!s.susp.length) body.append(el('div', 'pnote', 'Keine verdächtigen User gemeldet, seit du den Kanal geöffnet hast.'));
+    for (const it of s.susp.slice(0, 80)) {
+      const row = el('div', 'pi');
+      row.append(icon('eye', it.level === 'RESTRICTED' ? 'bad' : 'warn'), el('span', 't', fmtTime(it.ts)), el('span', 'who', it.name + ' '));
+      if (it.text) row.append(document.createTextNode(': ' + it.text));
+      row.append(el('span', 'why', it.why));
+      row.addEventListener('contextmenu', (e) => openUserCard(e, ch, { name: it.name, login: it.login, uid: it.uid, color: '' }));
+      body.append(row);
+    }
+  } else if (key === 'poll') {
+    const p = s.poll;
+    if (p) {
+      const box = el('div', 'sbox'); box.append(el('b', null, p.title));
+      const tot = p.choices.reduce((a, c) => a + c.votes, 0);
+      for (const c of p.choices) {
+        const r = el('div', 'bar'), pct = tot ? Math.round(c.votes / tot * 100) : 0;
+        const fill = el('i'); fill.style.width = pct + '%';
+        r.append(fill, el('span', null, c.title), el('em', null, c.votes + ' · ' + pct + ' %'));
+        box.append(r);
+      }
+      const st = p.status === 'ACTIVE' ? 'Läuft' + (p.endsAt ? ', noch ' + fmtLeft(p.endsAt) : '') : ({ COMPLETED: 'Beendet', TERMINATED: 'Beendet', ARCHIVED: 'Archiviert', MODERATED: 'Entfernt' }[p.status] || p.status);
+      box.append(el('div', 'why', st));
+      if (p.status === 'ACTIVE') box.append(btn('no', 'Beenden', pollEnd));
+      body.append(box);
+    }
+    if (!p || p.status !== 'ACTIVE') body.append(sideForm('poll'));
+  } else if (key === 'pred') {
+    const p = s.pred;
+    if (p) {
+      const box = el('div', 'sbox'); box.append(el('b', null, p.title));
+      const tot = p.outcomes.reduce((a, o) => a + o.points, 0);
+      for (const o of p.outcomes) {
+        const r = el('div', 'bar' + (p.win === o.id ? ' win' : '')), pct = tot ? Math.round(o.points / tot * 100) : 0;
+        const fill = el('i'); fill.style.width = pct + '%';
+        r.append(fill, el('span', null, o.title), el('em', null, o.users + ' User · ' + (o.points >= 1000 ? (o.points / 1000).toFixed(1).replace('.0', '') + 'k' : o.points)));
+        if (p.status === 'LOCKED') r.append(btn('ok', 'Gewinner', () => predSet('RESOLVED', o.id)));
+        box.append(r);
+      }
+      const st = ({ ACTIVE: 'Offen' + (p.locksAt ? ', noch ' + fmtLeft(p.locksAt) : ''), LOCKED: 'Gesperrt, Gewinner wählen', RESOLVED: 'Aufgelöst', CANCELED: 'Abgebrochen' }[p.status] || p.status);
+      box.append(el('div', 'why', st));
+      const b = el('div', 'btns');
+      if (p.status === 'ACTIVE') b.append(btn('ok', 'Sperren', () => predSet('LOCKED')));
+      if (p.status === 'ACTIVE' || p.status === 'LOCKED') b.append(btn('no', 'Abbrechen', () => predSet('CANCELED')));
+      if (b.childNodes.length) box.append(b);
+      body.append(box);
+    }
+    if (!p || !['ACTIVE', 'LOCKED'].includes(p.status)) body.append(sideForm('pred'));
+  } else if (key === 'rew') {
+    if (!s.rew.length) body.append(el('div', 'pnote', 'Noch keine Einlösungen, seit du den Kanal geöffnet hast.'));
+    for (const it of s.rew.slice(0, 80)) {
+      const row = el('div', 'pi' + (it.status === 'UNFULFILLED' ? ' new' : ' done'));
+      row.append(icon('gift', ''), el('span', 't', fmtTime(it.ts)), el('span', 'who', it.name + ' '), document.createTextNode('„' + it.title + '“ (' + it.cost + ')' + (it.input ? ': ' + it.input : '')));
+      if (it.status === 'UNFULFILLED') {
+        const b = el('div', 'btns');
+        b.append(btn('ok', 'Erfüllen', () => redeemSet(it, 'FULFILLED')), btn('no', 'Ablehnen', () => redeemSet(it, 'CANCELED')));
+        row.append(b);
+      } else row.append(el('span', 'why', it.status === 'FULFILLED' ? 'Erfüllt' : 'Abgelehnt'));
+      body.append(row);
+    }
+    body.append(el('div', 'pnote', 'Erfüllen und Ablehnen geht bei Twitch nur für Belohnungen, die mit dieser App erstellt wurden.'));
+  }
+}
+function sideCount(key, ch) {
+  const s = sideOf(ch);
+  if (key === 'unban') return s.unban.filter((x) => x.status === 'pending').length;
+  if (key === 'rew') return s.rew.filter((x) => x.status === 'UNFULFILLED').length;
+  if (key === 'susp') return s.susp.length;
+  if (key === 'poll') return s.poll && s.poll.status === 'ACTIVE' ? 1 : 0;
+  if (key === 'pred') return s.pred && ['ACTIVE', 'LOCKED'].includes(s.pred.status) ? 1 : 0;
+  return 0;
+}
+function renderSide() {
+  const rail = $('#pdRail'), panel = $('#pd-side');
+  if (!rail) return;
+  const ch = cur();
+  const on = pdShown() && S.prefs.pdOn.side !== false && !!ch;
+  rail.hidden = !on;
+  if (!on) { panel.hidden = true; return; }
+  const s = sideOf(ch);
+  if (S.sideOpen && !SIDE[S.sideOpen]) S.sideOpen = null;
+  rail.replaceChildren();
+  for (const k of SIDE_KEYS) {
+    const b = el('button', 'rb' + (S.sideOpen === k ? ' on' : ''));
+    b.type = 'button'; b.title = SIDE[k].title; b.setAttribute('aria-label', SIDE[k].title);
+    b.innerHTML = pxSvg(SIDE[k].ic, 18);
+    const n = sideCount(k, ch);
+    if (n) b.append(el('span', 'rn' + (k === 'unban' || k === 'rew' ? ' hot' : ''), String(Math.min(n, 99))));
+    b.addEventListener('click', () => { S.sideOpen = S.sideOpen === k ? null : k; if (S.sideOpen) sideLoad(k); renderSide(); });
+    rail.append(b);
+  }
+  panel.hidden = !S.sideOpen;
+  if (!S.sideOpen) return;
+  const body = panel.querySelector('.pbody'), keep = body.scrollTop;
+  const draft = ($('#pd-side .sres') || {}).value;
+  panel.querySelector('b').textContent = SIDE[S.sideOpen].title;
+  const cnt = panel.querySelector('.cnt'), n = sideCount(S.sideOpen, ch);
+  cnt.textContent = n ? String(n) : ''; cnt.classList.toggle('hot', n > 0 && (S.sideOpen === 'unban' || S.sideOpen === 'rew'));
+  const form = body.querySelector('form'), saved = form ? [...form.elements].map((x) => x.value) : null;
+  body.replaceChildren();
+  if (!ES.sid || ES.subbed !== subKey(ch)) body.append(el('div', 'pnote', 'Verbindung zu Twitch wird aufgebaut …'));
+  sideBody(S.sideOpen, ch, s, body);
+  const f2 = body.querySelector('form');
+  if (f2 && saved) [...f2.elements].forEach((x, i) => { if (saved[i] != null && x.tagName !== 'BUTTON') x.value = saved[i]; });
+  const r2 = body.querySelector('.sres'); if (r2 && draft) r2.value = draft;
+  body.scrollTop = keep;
+}
+
 /* EventSub (WebSocket) - nur fuer den aktiven Kanal */
 const ES = { ws: null, sid: null, ids: [], subbed: null, gen: 0, ka: null, retry: 0, timer: null };
 const ES_TYPES = [
@@ -1536,13 +1771,24 @@ const ES_TYPES = [
     ['moderator:read:moderators'], ['moderator:read:vips']] },
   { type: 'channel.warning.send', v: '1', dock: 'actions', scope: [['moderator:read:warnings', 'moderator:manage:warnings']] },
   { type: 'channel.warning.acknowledge', v: '1', dock: 'actions', scope: [['moderator:read:warnings', 'moderator:manage:warnings']] },
+  { type: 'channel.unban_request.create', v: '1', dock: 'side', key: 'unban', scope: [['moderator:read:unban_requests', 'moderator:manage:unban_requests']] },
+  { type: 'channel.unban_request.resolve', v: '1', dock: 'side', key: 'unban', scope: [['moderator:read:unban_requests', 'moderator:manage:unban_requests']] },
+  { type: 'channel.suspicious_user.update', v: '1', dock: 'side', key: 'susp', scope: [['moderator:read:suspicious_users', 'moderator:manage:suspicious_users']] },
+  { type: 'channel.suspicious_user.message', v: '1', dock: 'side', key: 'susp', scope: [['moderator:read:suspicious_users', 'moderator:manage:suspicious_users']] },
+  { type: 'channel.poll.begin', v: '1', dock: 'side', key: 'poll', own: true, cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
+  { type: 'channel.poll.progress', v: '1', dock: 'side', key: 'poll', own: true, cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
+  { type: 'channel.poll.end', v: '1', dock: 'side', key: 'poll', own: true, cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
+  { type: 'channel.prediction.begin', v: '1', dock: 'side', key: 'pred', own: true, cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
+  { type: 'channel.prediction.progress', v: '1', dock: 'side', key: 'pred', own: true, cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
+  { type: 'channel.prediction.lock', v: '1', dock: 'side', key: 'pred', own: true, cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
+  { type: 'channel.prediction.end', v: '1', dock: 'side', key: 'pred', own: true, cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
   { type: 'channel.follow', v: '2', dock: 'activity', scope: [['moderator:read:followers']] },
   { type: 'channel.shoutout.create', v: '1', dock: 'chat', scope: [['moderator:read:shoutouts', 'moderator:manage:shoutouts']] },
   { type: 'channel.shoutout.receive', v: '1', dock: 'chat', scope: [['moderator:read:shoutouts', 'moderator:manage:shoutouts']] },
   { type: 'channel.channel_points_custom_reward_redemption.add', v: '1', dock: 'chat', own: true, scope: [['channel:read:redemptions', 'channel:manage:redemptions']] }
 ];
 const RELOGIN = 'Berechtigung fehlt. Bitte in den Einstellungen abmelden und neu anmelden.';
-const subKey = (ch) => ch.name + (pdShown() ? PD.map((k) => (S.prefs.pdOn[k] ? 1 : 0)).join('') : 'x');
+const subKey = (ch) => ch.name + (pdShown() ? [...PD, 'side'].map((k) => (S.prefs.pdOn[k] ? 1 : 0)).join('') : 'x');
 function esWanted() { const ch = cur(); return S.user && ch && ch.id && ch.me && ch.me.mod ? ch : null; }
 function esSync() {
   const ch = esWanted();
@@ -1598,20 +1844,22 @@ async function esSubscribe(ch) {
   if (gen !== ES.gen) return;
   const f = feedOf(ch); f.err = {};
   for (const t of ES_TYPES) {
-    if (t.dock === 'chat' ? (t.own && ch.id !== S.user.id) : !(pdShown() && S.prefs.pdOn[t.dock])) continue;
-    if (S.scopes && S.scopes.length && !t.scope.every((anyOf) => anyOf.some((s) => S.scopes.includes(s)))) { if (t.dock !== 'chat') f.err[t.dock] = RELOGIN; continue; }
+    const slot = t.dock === 'side' ? t.key : t.dock;
+    if (t.dock === 'chat' ? (t.own && ch.id !== S.user.id) : !(pdShown() && S.prefs.pdOn[t.dock] !== false && S.prefs.pdOn[t.dock] !== undefined)) continue;
+    if (t.dock !== 'chat' && t.own && ch.id !== S.user.id) continue;
+    if (S.scopes && S.scopes.length && !t.scope.every((anyOf) => anyOf.some((s) => S.scopes.includes(s)))) { if (t.dock !== 'chat') f.err[slot] = RELOGIN; continue; }
     try {
       const r = await helix('POST', '/eventsub/subscriptions', null, {
         type: t.type, version: t.v,
-        condition: { broadcaster_user_id: ch.id, moderator_user_id: S.user.id },
+        condition: t.cond === 'b' ? { broadcaster_user_id: ch.id } : { broadcaster_user_id: ch.id, moderator_user_id: S.user.id },
         transport: { method: 'websocket', session_id: sid }
       });
       const id = r && r.data && r.data[0] && r.data[0].id;
       if (id) { if (gen === ES.gen) ES.ids.push(id); else helix('DELETE', '/eventsub/subscriptions', { id }).catch(() => {}); }
-    } catch (e) { if (t.dock !== 'chat' && !/already exists|409/i.test(e.message)) f.err[t.dock] = 'Nicht verfügbar: ' + e.message; }
+    } catch (e) { if (t.dock !== 'chat' && !/already exists|409/i.test(e.message)) f.err[slot] = 'Nicht verfügbar: ' + e.message; }
     if (gen !== ES.gen) return;
   }
-  if (S.active === ch.name) renderPD();
+  if (S.active === ch.name) { renderPD(); }
 }
 /* Verwarnungen kommen sowohl als channel.moderate (warn) als auch als channel.warning.send: nur einmal anzeigen */
 function warnSeen(ch, user) {
@@ -1629,7 +1877,7 @@ function esEvent(type, e, ts) {
     const why = e.reason === 'automod' ? 'AutoMod: ' + (e.automod.category || '') + (lvl ? ' (Stufe ' + lvl + ')' : '')
       : e.reason === 'blocked_term' ? 'Gesperrter Begriff' : e.reason === 'blocked_link' ? 'Gesperrter Link' : 'Zur Prüfung gehalten';
     feedOf(ch).automod.set(e.message_id, {
-      id: e.message_id, ts: Date.parse(e.held_at) || Date.now(), name: e.user_name || e.user_login,
+      id: e.message_id, ts: Date.parse(e.held_at) || Date.now(), name: e.user_name || e.user_login, login: e.user_login, uid: e.user_id,
       text: (e.message && e.message.text) || '', why, status: 'pending'
     });
     if (S.active === ch.name) renderPD('automod');
@@ -1659,6 +1907,38 @@ function esEvent(type, e, ts) {
     const txt = `${e.user_name} hat „${rw.title || 'Belohnung'}“ eingelöst (${rw.cost || 0} Punkte)${e.user_input ? ': ' + e.user_input : ''}`;
     addSystem(ch, txt, 'special reward');
     pushFeed(ch, 'activity', { kind: 'reward', text: txt });
+    const sd = sideOf(ch);
+    sd.rew.unshift({ id: e.id, rewardId: rw.id, ts: Date.parse(e.redeemed_at) || Date.now(), name: e.user_name || e.user_login, title: rw.title || 'Belohnung', cost: rw.cost || 0, input: e.user_input || '', status: sideStatus(e.status) || 'UNFULFILLED' });
+    if (sd.rew.length > 100) sd.rew.length = 100;
+    if (S.active === ch.name) renderSide();
+  } else if (type === 'channel.unban_request.create') {
+    const s = sideOf(ch), it = normUnban(e);
+    if (!s.unban.some((x) => x.id === it.id)) s.unban.unshift(it);
+    pushFeed(ch, 'actions', { act: 'unban', mod: it.name, text: 'bittet um Entbannung: ' + (it.text || '(ohne Text)') });
+    if (S.active === ch.name) renderSide();
+  } else if (type === 'channel.unban_request.resolve') {
+    const s = sideOf(ch), x = s.unban.find((r) => r.id === e.id);
+    if (x) { x.status = e.status || 'denied'; x.by = e.moderator_user_login || ''; }
+    if (S.active === ch.name) renderSide();
+  } else if (type === 'channel.suspicious_user.update' || type === 'channel.suspicious_user.message') {
+    const s = sideOf(ch), msg = type.endsWith('.message');
+    const lvl = sideStatus(e.low_trust_status);
+    const types = (e.types || []).map((x) => ({ manual: 'manuell markiert', ban_evader: 'Ban-Umgeher', bans_in_shared_channels: 'Bans in anderen Kanälen' }[x] || x));
+    const ev2 = e.ban_evasion_evaluation && e.ban_evasion_evaluation !== 'unknown' ? ({ likely: 'wahrscheinlich Ban-Umgehung', possible: 'möglicherweise Ban-Umgehung' }[e.ban_evasion_evaluation] || '') : '';
+    const status = ({ ACTIVE_MONITORING: 'Beobachtet', RESTRICTED: 'Eingeschränkt', NONE: 'Entfernt' }[lvl] || lvl);
+    const why = [status].concat(types, ev2 ? [ev2] : []).filter(Boolean).join(' · ');
+    s.susp.unshift({ ts: Date.now(), uid: e.user_id, login: e.user_login, name: e.user_name || e.user_login, level: lvl, why, text: msg && e.message ? e.message.text : '' });
+    if (s.susp.length > 100) s.susp.length = 100;
+    if (S.active === ch.name) renderSide();
+  } else if (type.startsWith('channel.poll.')) {
+    const s = sideOf(ch);
+    s.poll = normPoll(e, type.endsWith('.end'));
+    if (type.endsWith('.end')) s.poll.status = sideStatus(e.status) || 'COMPLETED';
+    if (S.active === ch.name) renderSide();
+  } else if (type.startsWith('channel.prediction.')) {
+    const s = sideOf(ch), k = type.split('.')[2];
+    s.pred = normPred(e, k === 'lock' ? 'LOCKED' : k === 'end' ? sideStatus(e.status) : 'ACTIVE');
+    if (S.active === ch.name) renderSide();
   } else if (type === 'channel.follow') {
     pushFeed(ch, 'activity', { kind: 'follow', text: (e.user_name || e.user_login) + ' folgt jetzt.' });
   }
@@ -1734,7 +2014,7 @@ function initPD() {
     const up = () => { h.classList.remove('drag'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); savePrefs(); };
     h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
   });
-  for (const k of PD) {
+  for (const k of [...PD, 'side']) {
     $('#pdChk' + k[0].toUpperCase() + k.slice(1)).addEventListener('change', (e) => { S.prefs.pdOn[k] = e.target.checked; changePrefs(); });
   }
   for (const [id, k] of [['hoverBarChk', 'hoverBar'], ['hoverReplyChk', 'hoverReply'], ['hoverDelChk', 'hoverDel'], ['hoverToChk', 'hoverTo'], ['hoverBanChk', 'hoverBan']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); });
@@ -1843,7 +2123,7 @@ function renderSettings() {
   $('#hoverDelChk').checked = S.prefs.hoverDel !== false;
   $('#hoverToChk').checked = S.prefs.hoverTo !== false;
   $('#hoverBanChk').checked = S.prefs.hoverBan !== false;
-  for (const k of PD) $('#pdChk' + k[0].toUpperCase() + k.slice(1)).checked = !!S.prefs.pdOn[k];
+  for (const k of [...PD, 'side']) $('#pdChk' + k[0].toUpperCase() + k.slice(1)).checked = !!S.prefs.pdOn[k];
   renderA2();
   $('#fsRange').value = S.prefs.fontSize;
   $('#paintsChk').checked = S.prefs.paints;

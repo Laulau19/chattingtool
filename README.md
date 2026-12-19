@@ -1,33 +1,6 @@
+Patchnotes: https://app.milanote.com/1XEy661U1lrA0r?p=0m9QVjSKVJ5
+
 # LauChat
-
-## Installation und Updates (GitHub)
-Erstes Mal:
-1. Alle Dateien dieses Ordners in dein GitHub-Repository hochladen
-   (Add file -> Upload files; auch der Ordner .github muss mit).
-2. Repository -> Releases -> "Create a new release":
-   Tag "v1.1.0" eingeben (muss zur "version" in package.json passen), Release veröffentlichen.
-3. Unter Actions läuft jetzt der Bau (ca. 5 Min.). Danach hängt im Release
-   "LauChat-Setup-<Version>.exe". Diese Datei einmal installieren.
-
-Spätere Updates:
-- Geänderte Dateien in das Repository hochladen (Dateien ersetzen),
-  neue Version erstellen (z. B. Tag "v1.2.0", version in package.json = 1.2.0).
-- Die installierte App findet das Update selbst, lädt es und installiert es
-  beim nächsten Beenden (oder per Klick in den Einstellungen).
-
-Hinweis: Das Repository sollte öffentlich sein, sonst kann die App keine Updates laden.
-Windows zeigt beim ersten Start evtl. "Der Computer wurde geschützt" (nicht signiert):
-"Weitere Informationen" -> "Trotzdem ausführen".
-
-## Anmeldung (einmal einrichten)
-Twitch verlangt für jede App eine registrierte Client-ID (öffentlich, kein Geheimnis).
-Trage sie einmal in die Datei `config.json` ein, dann reicht für alle Nutzer ein Klick auf "Anmelden":
-
-    { "clientId": "DEINE_CLIENT_ID" }
-
-Die ID bekommst du unter https://dev.twitch.tv/console/apps (Anwendung registrieren,
-OAuth-Redirect-URL `http://localhost`, Kategorie "Chat Bot"). Nutze am besten die ID,
-mit der du dich bisher angemeldet hast. Ohne Eintrag fragt LauChat wie bisher nach der Client-ID.
 
 ## Bedienung
 - Kanalname links eintippen + Enter. Tab = Emote-/@Namen vervollständigen.
@@ -88,10 +61,6 @@ Ankündigungen (mit Farbe), hervorgehobene Nachrichten, Nachrichten mit Kanalbel
 ### Emotes und Einstellungen
 BetterTTV- und FrankerFaceZ-Emotes (global und pro Kanal) werden zusätzlich zu 7TV angezeigt und lassen sich in den Einstellungen einzeln abschalten. Bei gleichem Namen gewinnt 7TV. Die Einstellungen sind in die Tabs Ansicht, Chat, Mod und Konto sortiert.
 
-## Entwickeln
-    npm install
-    npm start
-
 ## Version 2.0
 
 - Neuer, ruhiger Look: neutrale Flaechen, ein Akzent (Violett) und eine einstellbare Sekundaerfarbe (Standard #edc54f) fuer Logo, Benutzernamen in den Mod-Docks und Akzente in den Einstellungen (Einstellungen > Ansicht > Sekundaerfarbe).
@@ -101,6 +70,7 @@ BetterTTV- und FrankerFaceZ-Emotes (global und pro Kanal) werden zusätzlich zu 
 - 2.0.2: Programm-Icon (icon.ico/icon.png) aus dem LauChat-Logo, Einstellungs-Icon als Fenster mit Zahnrad in der Sekundaerfarbe, Mod-Docks fuellen den Platz unter dem Player besser aus.
 - 2.0.3: Aktivitaetsfeed-Icons farbig (Sub lila, Follow rot, Raid gruen), kein lila Punkt mehr in der Kanalliste (nur noch der rote Erwaehnungs-Punkt), Verwarnungen erscheinen in den Mod-Aktionen (auch die Bestaetigung durch den User). Fuer Verwarnungen einmal abmelden und neu anmelden.
 - 2.1.0: Bausteine aus dem Figma-UI-Kit: Schalter statt Haekchen, Slider mit gefuelltem Verlauf, Tabs mit Linie, Buttons mit Hover/Gedrueckt, Tags als Pillen, Linien-Kreuze, weicher Fokusring. Neu: Einstellungen > Ansicht > Look: Basic (wie bisher) oder Glassy (leichter Glas-Effekt hinter Kanalleiste und Mod-Docks).
+- 2.2.0: Neue Seitenleiste rechts neben AutoMod (Unban-Anfragen annehmen oder ablehnen, verdaechtige User, Umfragen, Vorhersagen, Kanalbelohnungen; die letzten drei nur im eigenen Kanal, so will es Twitch). Rechtsklick auf einen Namen im AutoMod oeffnet die Usercard. Der Neustarten-Button ist in der Sekundaerfarbe. Fuer die neuen Funktionen einmal abmelden und neu anmelden.
 
 ## Danksagung
 

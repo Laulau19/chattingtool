@@ -42,7 +42,12 @@ const SCOPES = [
   'moderator:read:shoutouts',
   'channel:read:redemptions',
   'moderator:read:blocked_terms',
-  'moderator:read:unban_requests'
+  'moderator:read:unban_requests',
+  'moderator:manage:unban_requests',
+  'moderator:read:suspicious_users',
+  'channel:read:polls',
+  'channel:read:predictions',
+  'channel:manage:redemptions'
 ].join(' ');
 
 let win;
@@ -118,7 +123,7 @@ function cleanPrefs(p) {
   if (['basic', 'glass'].includes(p.look)) o.look = p.look;
   if (p.pdOn && typeof p.pdOn === 'object') {
     o.pdOn = {};
-    for (const k of ['automod', 'activity', 'actions']) if (typeof p.pdOn[k] === 'boolean') o.pdOn[k] = p.pdOn[k];
+    for (const k of ['automod', 'activity', 'actions', 'side']) if (typeof p.pdOn[k] === 'boolean') o.pdOn[k] = p.pdOn[k];
   }
   if (p.pdW && typeof p.pdW === 'object') {
     o.pdW = {};

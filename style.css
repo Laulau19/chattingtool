@@ -653,28 +653,18 @@ html[data-look="glass"] #playerSlot{background:#000}
 #updInstall:hover{background:var(--accent2);filter:brightness(1.08);border-color:var(--accent2)}
 #updInstall:active{filter:brightness(.9)}
 
-#pd-side{flex:1.1 1 0;min-width:190px}
-#pdRail{flex:none;width:42px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg2) 70%,transparent);overflow-y:auto;scrollbar-width:none}
-#pdRail[hidden],#pd-side[hidden]{display:none}
-#pdRail .rb{position:relative;flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:9px;background:none;color:var(--dim);cursor:pointer;transition:background .14s,color .14s}
+#pdRail{flex:none;width:42px;margin-left:6px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:3px;padding:5px 0;border:1px solid var(--line);border-radius:14px;background:var(--bg2);overflow:hidden}
+#pdRail[hidden]{display:none}
+#pdRail .rb{position:relative;flex:1 1 0;min-height:0;max-height:34px;display:grid;place-items:center;width:30px;padding:0;border:0;border-radius:9px;background:none;color:var(--dim);cursor:pointer;transition:background .14s,color .14s}
 #pdRail .rb:hover{background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--text)}
 #pdRail .rb:active{background:color-mix(in srgb,var(--text) 16%,transparent)}
 #pdRail .rb.on{background:color-mix(in srgb,var(--accent2) 22%,transparent);color:var(--a2t)}
-#pdRail .rb svg{display:block}
+#pdRail .rb svg{display:block;width:18px;height:18px;max-width:100%;max-height:100%}
 #pdRail .rn{position:absolute;top:-3px;right:-3px;min-width:15px;height:15px;padding:0 4px;border-radius:99px;background:color-mix(in srgb,var(--text) 22%,var(--bg));color:var(--text);font:600 10px/15px var(--font,inherit);text-align:center}
 #pdRail .rn.hot{background:var(--red);color:#fff}
-#pd-side .sres,#pd-side .sform input,#pd-side .sform textarea,#pd-side .sform select{width:100%;box-sizing:border-box;margin:0 0 6px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg2);color:var(--text);font:inherit;font-size:12.5px}
-#pd-side .sform{padding:8px 4px}
-#pd-side .sform textarea{resize:vertical}
-#pd-side .sbox{padding:8px 4px;display:flex;flex-direction:column;gap:6px}
-#pd-side .bar{position:relative;display:flex;gap:8px;align-items:center;padding:5px 8px;border-radius:8px;background:color-mix(in srgb,var(--text) 6%,transparent);overflow:hidden;font-size:12.5px}
-#pd-side .bar i{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--accent2) 26%,transparent);z-index:0;transition:width .3s}
-#pd-side .bar.win i{background:color-mix(in srgb,var(--green) 34%,transparent)}
-#pd-side .bar span,#pd-side .bar em,#pd-side .bar button{position:relative;z-index:1}
-#pd-side .bar span{flex:1 1 30px;min-width:30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#pd-side .bar em{font-style:normal;color:var(--dim);font-size:11.5px}
 
 /* v2.2.2: Kanal blinkt in der Sekundaerfarbe, wenn dein voller Username geschrieben wurde (nur nicht aktive Kanaele) */
 @keyframes chping{0%,100%{background:transparent;color:inherit}50%{background:var(--accent2);color:#1b1b22}}
 #chlist li.ping{animation:chping 1.4s ease-in-out infinite;font-weight:600}
 @media (prefers-reduced-motion:reduce){#chlist li.ping{animation:none;background:color-mix(in srgb,var(--accent2) 55%,transparent)}}
+html[data-look="glass"] #pdRail{background:color-mix(in srgb,var(--bg2) 76%,transparent);border-color:var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-hi)}

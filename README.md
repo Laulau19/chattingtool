@@ -73,6 +73,7 @@ BetterTTV- und FrankerFaceZ-Emotes (global und pro Kanal) werden zusätzlich zu 
 - 2.2.0: Neue Seitenleiste rechts neben AutoMod (Unban-Anfragen annehmen oder ablehnen, verdaechtige User, Umfragen, Vorhersagen, Kanalbelohnungen; die letzten drei nur im eigenen Kanal, so will es Twitch). Rechtsklick auf einen Namen im AutoMod oeffnet die Usercard. Der Neustarten-Button ist in der Sekundaerfarbe. Fuer die neuen Funktionen einmal abmelden und neu anmelden.
 - 2.2.1: Die Seitenleiste funktioniert jetzt auch als Mod in fremden Kanaelen (Umfragen, Vorhersagen und Kanalbelohnungen sind nicht mehr auf den eigenen Kanal beschraenkt). Lehnt Twitch eine Aktion ab, steht die Fehlermeldung im Fach.
 - 2.2.2: Ein Kanal in der Kanalliste blinkt in der Sekundaerfarbe, sobald dein voller Username darin geschrieben wird (nur in nicht aktiven Kanaelen, hoert auf, sobald du ihn oeffnest; bei reduzierter Bewegung statt Blinken eine feste Faerbung).
+- 2.2.3: Die Seitenleiste hat jetzt denselben Abstand wie die Mod-Docks untereinander und zeigt alle 5 Icons ohne Scrollen (auch bei niedrigen Docks). Ein Klick auf ein Icon oeffnet das offizielle Twitch-Popup im Programm (Unban-Anfragen, Verdaechtige User, Umfragen, Vorhersagen, Belohnungswarteschlange) in einem eigenen Fenster.
 
 ## Danksagung
 

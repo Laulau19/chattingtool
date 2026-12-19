@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   onMaxState: (cb) => ipcRenderer.on('win:max-state', (_e, v) => cb(v)),
   clearLogin: () => ipcRenderer.invoke('auth:clear'),
   setPlayer: (o) => ipcRenderer.send('player:set', o),
+  openSide: (o) => ipcRenderer.send('side:open', o),
   minimize: () => ipcRenderer.send('win:min'),
   maximize: () => ipcRenderer.send('win:max'),
   close: () => ipcRenderer.send('win:close')

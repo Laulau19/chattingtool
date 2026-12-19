@@ -174,6 +174,7 @@ ipcMain.handle('auth:clear', async () => {
   await Promise.all(cookies.filter((c) => /(^|\.)twitch\.tv$/.test((c.domain || '').replace(/^\./, '')))
     .map((c) => ses.cookies.remove('https://' + (c.domain || '').replace(/^\./, '') + (c.path || '/'), c.name).catch(() => {})));
   if (playerView && playerChannel) playerView.webContents.reload();
+  for (const w of sideWins.values()) if (!w.isDestroyed()) w.close();
   return true;
 });
 ipcMain.on('player:set', (_e, o) => {
@@ -189,6 +190,52 @@ ipcMain.on('player:set', (_e, o) => {
     playerChannel = ch;
     v.webContents.loadURL('https://player.twitch.tv/?' + new URLSearchParams({ channel: ch, parent: 'twitch.tv', muted: 'false', autoplay: 'true' }));
   }
+});
+
+// ---- Twitch-Popups der Seitenleiste (Unban-Anfragen, Umfragen, ...) --------
+// Die offiziellen Popout-Seiten von Twitch laufen in eigenen Fenstern im Programm.
+// Sie teilen sich die Twitch-Anmeldung mit dem Player.
+const SIDE_POP = {
+  unban: { title: 'Unban-Anfragen', url: (c) => `https://www.twitch.tv/popout/moderator/${c}/unban-requests` },
+  susp: { title: 'Verdächtige User', url: (c) => `https://www.twitch.tv/popout/moderator/${c}/suspicious-users` },
+  poll: { title: 'Umfragen', url: (c) => `https://www.twitch.tv/popout/${c}/poll` },
+  pred: { title: 'Vorhersagen', url: (c) => `https://www.twitch.tv/popout/${c}/predictions` },
+  rew: { title: 'Kanalbelohnungen', url: (c) => `https://www.twitch.tv/popout/${c}/reward-queue` }
+};
+const sideWins = new Map();
+ipcMain.on('side:open', (_e, o) => {
+  if (!win || !o || typeof o !== 'object') return;
+  const def = SIDE_POP[o.kind];
+  const ch = typeof o.channel === 'string' && /^[a-z0-9_]{1,25}$/i.test(o.channel) ? o.channel.toLowerCase() : null;
+  if (!def || !ch) return;
+  const url = def.url(ch), title = `${def.title} – ${ch}`;
+  let w = sideWins.get(o.kind);
+  if (w && !w.isDestroyed()) {
+    w.setTitle(title);
+    if (w.__url !== url) { w.__url = url; w.webContents.loadURL(url); }
+    if (w.isMinimized()) w.restore();
+    w.show(); w.focus();
+    return;
+  }
+  w = new BrowserWindow({
+    width: 460, height: 720, minWidth: 320, minHeight: 300, parent: win, autoHideMenuBar: true,
+    title, backgroundColor: '#18181b', icon: path.join(__dirname, 'icon.ico'),
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+  });
+  w.setMenuBarVisibility(false);
+  w.__url = url;
+  const wc = w.webContents;
+  wc.setUserAgent(wc.getUserAgent().replace(/\s(Electron|lauchat)\/\S+/gi, ''));
+  wc.setWindowOpenHandler(({ url: u }) => { openExternal(u); return { action: 'deny' }; });
+  wc.on('will-navigate', (e2, u) => {
+    let ok = false;
+    try { const h = new URL(u).hostname; ok = h === 'twitch.tv' || h.endsWith('.twitch.tv'); } catch { /* ignore */ }
+    if (!ok) { e2.preventDefault(); openExternal(u); }
+  });
+  wc.on('page-title-updated', (e2) => e2.preventDefault());
+  w.on('closed', () => { if (sideWins.get(o.kind) === w) sideWins.delete(o.kind); });
+  sideWins.set(o.kind, w);
+  wc.loadURL(url);
 });
 
 function createWindow() {

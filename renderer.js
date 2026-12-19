@@ -1538,7 +1538,6 @@ const SIDE = {
 };
 const SIDE_KEYS = Object.keys(SIDE);
 const sideOf = (ch) => ch.side || (ch.side = { unban: [], susp: [], poll: null, pred: null, rew: [], loaded: {}, err: {}, busy: {} });
-const isOwnCh = (ch) => !!(S.user && ch && ch.id === S.user.id);
 const sideStatus = (v) => String(v || '').toUpperCase();
 const normPoll = (e, end) => ({
   id: e.id, title: e.title, status: end ? sideStatus(e.status) : (e.status ? sideStatus(e.status) : 'ACTIVE'),
@@ -1573,147 +1572,6 @@ async function sideLoad(key) {
   } catch (e) { setTimeout(() => { s.loaded[key] = false; }, 30000); s.err[key] = /scope|permission|403|401/i.test(e.message) ? RELOGIN : e.message; }
   if (cur() === ch) renderSide();
 }
-async function sideDo(key, fn) {
-  const ch = cur(); if (!ch) return;
-  const s = sideOf(ch);
-  if (s.busy[key]) return;
-  s.busy[key] = true; delete s.err[key]; renderSide();
-  try { await fn(ch, s); } catch (e) { s.err[key] = e.message; }
-  s.busy[key] = false;
-  if (cur() === ch) renderSide();
-}
-const resolveUnban = (it, status) => sideDo('unban', async (ch) => {
-  const note = $('#pd-side .sres');
-  const q = { broadcaster_id: ch.id, moderator_id: S.user.id, unban_request_id: it.id, status };
-  if (note && note.value.trim()) q.resolution_text = note.value.trim().slice(0, 500);
-  await helix('PATCH', '/moderation/unban_requests', q);
-  it.status = status; it.by = S.user.login;
-});
-const pollEnd = () => sideDo('poll', async (ch, s) => { if (!s.poll) return; await helix('PATCH', '/polls', null, { broadcaster_id: ch.id, id: s.poll.id, status: 'TERMINATED' }); s.poll.status = 'TERMINATED'; });
-const predSet = (status, outcome) => sideDo('pred', async (ch, s) => {
-  if (!s.pred) return;
-  const body = { broadcaster_id: ch.id, id: s.pred.id, status };
-  if (outcome) body.winning_outcome_id = outcome;
-  await helix('PATCH', '/predictions', null, body);
-  s.pred.status = status; if (outcome) s.pred.win = outcome;
-});
-const redeemSet = (it, status) => sideDo('rew', async (ch) => {
-  await helix('PATCH', '/channel_points/custom_rewards/redemptions', { id: it.id, broadcaster_id: ch.id, reward_id: it.rewardId }, { status });
-  it.status = status;
-});
-
-function sideForm(key) {
-  const f = el('form', 'sform');
-  const t = el('input'); t.placeholder = key === 'poll' ? 'Frage (max. 60 Zeichen)' : 'Frage (max. 45 Zeichen)'; t.maxLength = key === 'poll' ? 60 : 45;
-  const o = el('textarea'); o.rows = 3; o.placeholder = (key === 'poll' ? 'Optionen, eine pro Zeile (2 bis 5)' : 'Ergebnisse, eins pro Zeile (2 bis 10)');
-  const d = el('select');
-  const opts = key === 'poll' ? [['60', '1 Min.'], ['120', '2 Min.'], ['300', '5 Min.'], ['600', '10 Min.']] : [['60', '1 Min.'], ['120', '2 Min.'], ['300', '5 Min.'], ['600', '10 Min.']];
-  opts.forEach(([v, l]) => { const x = el('option', null, l); x.value = v; d.append(x); });
-  d.value = '120';
-  const go = el('button', 'plain primary', key === 'poll' ? 'Umfrage starten' : 'Vorhersage starten'); go.type = 'submit';
-  f.append(t, o, d, go);
-  f.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const title = t.value.trim(), list = o.value.split('\n').map((x) => x.trim()).filter(Boolean);
-    sideDo(key, async (ch, s) => {
-      const max = key === 'poll' ? 5 : 10;
-      if (!title) throw new Error('Bitte eine Frage eingeben.');
-      if (list.length < 2 || list.length > max) throw new Error('Bitte 2 bis ' + max + ' Zeilen eingeben.');
-      if (list.some((x) => x.length > 25)) throw new Error('Jede Zeile darf höchstens 25 Zeichen haben.');
-      if (key === 'poll') {
-        const j = await helix('POST', '/polls', null, { broadcaster_id: ch.id, title, choices: list.map((x) => ({ title: x })), duration: Number(d.value) });
-        if (j.data && j.data[0]) s.poll = normPoll(j.data[0], true);
-      } else {
-        const j = await helix('POST', '/predictions', null, { broadcaster_id: ch.id, title, outcomes: list.map((x) => ({ title: x })), prediction_window: Number(d.value) });
-        if (j.data && j.data[0]) s.pred = normPred(j.data[0]);
-      }
-    });
-  });
-  return f;
-}
-const fmtLeft = (t) => { const s = Math.max(0, Math.round((t - Date.now()) / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-
-function sideBody(key, ch, s, body) {
-  const btn = (cls, label, fn) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', fn); return b; };
-  if (s.err[key]) body.append(el('div', 'pnote err', s.err[key]));
-  if (key === 'unban') {
-    const note = el('input', 'sres'); note.placeholder = 'Begründung für den User (optional)'; note.maxLength = 500;
-    body.append(note);
-    const items = s.unban.slice().sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.ts - a.ts);
-    if (!items.length) body.append(el('div', 'pnote', 'Keine offenen Unban-Anfragen.'));
-    for (const it of items.slice(0, 60)) {
-      const row = el('div', 'pi' + (it.status === 'pending' ? ' new' : ' done'));
-      row.append(icon('ban', 'bad'), el('span', 't', fmtTime(it.ts)), el('span', 'who', it.name + ': '), document.createTextNode(it.text || '(ohne Text)'));
-      if (it.status === 'pending') {
-        const b = el('div', 'btns');
-        b.append(btn('ok', 'Annehmen', () => resolveUnban(it, 'approved')), btn('no', 'Ablehnen', () => resolveUnban(it, 'denied')));
-        row.append(b);
-      } else row.append(el('span', 'why', ({ approved: 'Angenommen', denied: 'Abgelehnt', canceled: 'Zurückgezogen' }[it.status] || it.status) + (it.by ? ' von ' + it.by : '')));
-      body.append(row);
-    }
-  } else if (key === 'susp') {
-    if (!s.susp.length) body.append(el('div', 'pnote', 'Keine verdächtigen User gemeldet, seit du den Kanal geöffnet hast.'));
-    for (const it of s.susp.slice(0, 80)) {
-      const row = el('div', 'pi');
-      row.append(icon('eye', it.level === 'RESTRICTED' ? 'bad' : 'warn'), el('span', 't', fmtTime(it.ts)), el('span', 'who', it.name + ' '));
-      if (it.text) row.append(document.createTextNode(': ' + it.text));
-      row.append(el('span', 'why', it.why));
-      row.addEventListener('contextmenu', (e) => openUserCard(e, ch, { name: it.name, login: it.login, uid: it.uid, color: '' }));
-      body.append(row);
-    }
-  } else if (key === 'poll') {
-    const p = s.poll;
-    if (p) {
-      const box = el('div', 'sbox'); box.append(el('b', null, p.title));
-      const tot = p.choices.reduce((a, c) => a + c.votes, 0);
-      for (const c of p.choices) {
-        const r = el('div', 'bar'), pct = tot ? Math.round(c.votes / tot * 100) : 0;
-        const fill = el('i'); fill.style.width = pct + '%';
-        r.append(fill, el('span', null, c.title), el('em', null, c.votes + ' · ' + pct + ' %'));
-        box.append(r);
-      }
-      const st = p.status === 'ACTIVE' ? 'Läuft' + (p.endsAt ? ', noch ' + fmtLeft(p.endsAt) : '') : ({ COMPLETED: 'Beendet', TERMINATED: 'Beendet', ARCHIVED: 'Archiviert', MODERATED: 'Entfernt' }[p.status] || p.status);
-      box.append(el('div', 'why', st));
-      if (p.status === 'ACTIVE') box.append(btn('no', 'Beenden', pollEnd));
-      body.append(box);
-    }
-    if (!p || p.status !== 'ACTIVE') body.append(sideForm('poll'));
-  } else if (key === 'pred') {
-    const p = s.pred;
-    if (p) {
-      const box = el('div', 'sbox'); box.append(el('b', null, p.title));
-      const tot = p.outcomes.reduce((a, o) => a + o.points, 0);
-      for (const o of p.outcomes) {
-        const r = el('div', 'bar' + (p.win === o.id ? ' win' : '')), pct = tot ? Math.round(o.points / tot * 100) : 0;
-        const fill = el('i'); fill.style.width = pct + '%';
-        r.append(fill, el('span', null, o.title), el('em', null, o.users + ' User · ' + (o.points >= 1000 ? (o.points / 1000).toFixed(1).replace('.0', '') + 'k' : o.points)));
-        if (p.status === 'LOCKED') r.append(btn('ok', 'Gewinner', () => predSet('RESOLVED', o.id)));
-        box.append(r);
-      }
-      const st = ({ ACTIVE: 'Offen' + (p.locksAt ? ', noch ' + fmtLeft(p.locksAt) : ''), LOCKED: 'Gesperrt, Gewinner wählen', RESOLVED: 'Aufgelöst', CANCELED: 'Abgebrochen' }[p.status] || p.status);
-      box.append(el('div', 'why', st));
-      const b = el('div', 'btns');
-      if (p.status === 'ACTIVE') b.append(btn('ok', 'Sperren', () => predSet('LOCKED')));
-      if (p.status === 'ACTIVE' || p.status === 'LOCKED') b.append(btn('no', 'Abbrechen', () => predSet('CANCELED')));
-      if (b.childNodes.length) box.append(b);
-      body.append(box);
-    }
-    if (!p || !['ACTIVE', 'LOCKED'].includes(p.status)) body.append(sideForm('pred'));
-  } else if (key === 'rew') {
-    if (!s.rew.length) body.append(el('div', 'pnote', 'Noch keine Einlösungen, seit du den Kanal geöffnet hast.'));
-    for (const it of s.rew.slice(0, 80)) {
-      const row = el('div', 'pi' + (it.status === 'UNFULFILLED' ? ' new' : ' done'));
-      row.append(icon('gift', ''), el('span', 't', fmtTime(it.ts)), el('span', 'who', it.name + ' '), document.createTextNode('„' + it.title + '“ (' + it.cost + ')' + (it.input ? ': ' + it.input : '')));
-      if (it.status === 'UNFULFILLED') {
-        const b = el('div', 'btns');
-        b.append(btn('ok', 'Erfüllen', () => redeemSet(it, 'FULFILLED')), btn('no', 'Ablehnen', () => redeemSet(it, 'CANCELED')));
-        row.append(b);
-      } else row.append(el('span', 'why', it.status === 'FULFILLED' ? 'Erfüllt' : 'Abgelehnt'));
-      body.append(row);
-    }
-    body.append(el('div', 'pnote', 'Erfüllen und Ablehnen geht bei Twitch nur für Belohnungen, die mit dieser App erstellt wurden.'));
-  }
-}
 function sideCount(key, ch) {
   const s = sideOf(ch);
   if (key === 'unban') return s.unban.filter((x) => x.status === 'pending').length;
@@ -1723,40 +1581,25 @@ function sideCount(key, ch) {
   if (key === 'pred') return s.pred && ['ACTIVE', 'LOCKED'].includes(s.pred.status) ? 1 : 0;
   return 0;
 }
+/* Die Icons oeffnen das offizielle Twitch-Popup im Programm (eigenes Fenster) */
 function renderSide() {
-  const rail = $('#pdRail'), panel = $('#pd-side');
+  const rail = $('#pdRail');
   if (!rail) return;
   const ch = cur();
   const on = pdShown() && S.prefs.pdOn.side !== false && !!ch;
   rail.hidden = !on;
-  if (!on) { panel.hidden = true; return; }
-  const s = sideOf(ch);
-  if (S.sideOpen && !SIDE[S.sideOpen]) S.sideOpen = null;
+  if (!on) return;
+  for (const k of ['unban', 'poll', 'pred']) sideLoad(k);
   rail.replaceChildren();
   for (const k of SIDE_KEYS) {
-    const b = el('button', 'rb' + (S.sideOpen === k ? ' on' : ''));
-    b.type = 'button'; b.title = SIDE[k].title; b.setAttribute('aria-label', SIDE[k].title);
+    const b = el('button', 'rb');
+    b.type = 'button'; b.title = SIDE[k].title + ' (Twitch-Popup)'; b.setAttribute('aria-label', SIDE[k].title);
     b.innerHTML = pxSvg(SIDE[k].ic, 18);
     const n = sideCount(k, ch);
     if (n) b.append(el('span', 'rn' + (k === 'unban' || k === 'rew' ? ' hot' : ''), String(Math.min(n, 99))));
-    b.addEventListener('click', () => { S.sideOpen = S.sideOpen === k ? null : k; if (S.sideOpen) sideLoad(k); renderSide(); });
+    b.addEventListener('click', () => { const c = cur(); if (c && window.api && window.api.openSide) window.api.openSide({ kind: k, channel: c.name }); });
     rail.append(b);
   }
-  panel.hidden = !S.sideOpen;
-  if (!S.sideOpen) return;
-  const body = panel.querySelector('.pbody'), keep = body.scrollTop;
-  const draft = ($('#pd-side .sres') || {}).value;
-  panel.querySelector('b').textContent = SIDE[S.sideOpen].title;
-  const cnt = panel.querySelector('.cnt'), n = sideCount(S.sideOpen, ch);
-  cnt.textContent = n ? String(n) : ''; cnt.classList.toggle('hot', n > 0 && (S.sideOpen === 'unban' || S.sideOpen === 'rew'));
-  const form = body.querySelector('form'), saved = form ? [...form.elements].map((x) => x.value) : null;
-  body.replaceChildren();
-  if (!ES.sid || ES.subbed !== subKey(ch)) body.append(el('div', 'pnote', 'Verbindung zu Twitch wird aufgebaut …'));
-  sideBody(S.sideOpen, ch, s, body);
-  const f2 = body.querySelector('form');
-  if (f2 && saved) [...f2.elements].forEach((x, i) => { if (saved[i] != null && x.tagName !== 'BUTTON') x.value = saved[i]; });
-  const r2 = body.querySelector('.sres'); if (r2 && draft) r2.value = draft;
-  body.scrollTop = keep;
 }
 
 /* EventSub (WebSocket) - nur fuer den aktiven Kanal */

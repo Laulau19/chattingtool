@@ -750,7 +750,6 @@ async function runCommand(ch, text) {
         break;
       }
       case 'poll': {
-        owner();
         const rest = a.slice();
         let dur = 60;
         if (/^\d+[sm]$/i.test(rest[0] || '')) dur = parseDur(rest.shift());
@@ -760,16 +759,27 @@ async function runCommand(ch, text) {
         if (title.length > 60) throw new Error('Die Frage darf höchstens 60 Zeichen haben.');
         if (choices.length > 5) throw new Error('Eine Umfrage hat höchstens 5 Optionen.');
         if (choices.some((x) => x.length > 25)) throw new Error('Jede Option darf höchstens 25 Zeichen haben.');
-        await helix('POST', '/polls', null, { broadcaster_id: ch.id, title, choices: choices.map((t) => ({ title: t })), duration: Math.min(Math.max(dur, 15), 1800) });
+        try {
+          await helix('POST', '/polls', null, { broadcaster_id: ch.id, title, choices: choices.map((t) => ({ title: t })), duration: Math.min(Math.max(dur, 15), 1800) });
+        } catch (e) {
+          if (S.user && S.user.id === ch.id) throw e;
+          if (window.api && window.api.openSide) window.api.openSide({ kind: 'poll', channel: ch.name });
+          throw new Error('Twitch lässt das per API nur den Streamer machen (' + e.message + '). Das Umfragen-Popup wurde geöffnet.');
+        }
         info('Umfrage gestartet: ' + title);
         break;
       }
       case 'endpoll': {
-        owner();
         const j = await helix('GET', '/polls', { broadcaster_id: ch.id, first: 1 });
         const p = j.data && j.data[0];
         if (!p || p.status !== 'ACTIVE') throw new Error('Es läuft keine Umfrage.');
-        await helix('PATCH', '/polls', null, { broadcaster_id: ch.id, id: p.id, status: 'TERMINATED' });
+        try {
+          await helix('PATCH', '/polls', null, { broadcaster_id: ch.id, id: p.id, status: 'TERMINATED' });
+        } catch (e) {
+          if (S.user && S.user.id === ch.id) throw e;
+          if (window.api && window.api.openSide) window.api.openSide({ kind: 'poll', channel: ch.name });
+          throw new Error('Twitch lässt das per API nur den Streamer machen (' + e.message + '). Das Umfragen-Popup wurde geöffnet.');
+        }
         info('Umfrage beendet.');
         break;
       }

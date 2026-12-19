@@ -197,7 +197,7 @@ ipcMain.on('player:set', (_e, o) => {
 // Sie teilen sich die Twitch-Anmeldung mit dem Player.
 const SIDE_POP = {
   unban: { title: 'Unban-Anfragen', url: (c) => `https://www.twitch.tv/popout/moderator/${c}/unban-requests` },
-  susp: { title: 'Verdächtige User', url: (c) => `https://www.twitch.tv/popout/moderator/${c}/suspicious-users` },
+  susp: { title: 'Verdächtige User', url: (c) => `https://www.twitch.tv/popout/moderator/${c}/low-trust-users` },
   poll: { title: 'Umfragen', url: (c) => `https://www.twitch.tv/popout/${c}/poll` },
   pred: { title: 'Vorhersagen', url: (c) => `https://www.twitch.tv/popout/${c}/predictions` },
   rew: { title: 'Kanalbelohnungen', url: (c) => `https://www.twitch.tv/popout/${c}/reward-queue` }

@@ -76,6 +76,7 @@ BetterTTV- und FrankerFaceZ-Emotes (global und pro Kanal) werden zusätzlich zu 
 - 2.2.3: Die Seitenleiste hat jetzt denselben Abstand wie die Mod-Docks untereinander und zeigt alle 5 Icons ohne Scrollen (auch bei niedrigen Docks). Ein Klick auf ein Icon oeffnet das offizielle Twitch-Popup im Programm (Unban-Anfragen, Verdaechtige User, Umfragen, Vorhersagen, Belohnungswarteschlange) in einem eigenen Fenster.
 - 2.2.4: Verdaechtige User oeffnet jetzt die richtige Twitch-Seite (low-trust-users). /poll und /endpoll sind auch fuer Mods in fremden Kanaelen erlaubt; lehnt Twitch das per API ab, oeffnet sich das Umfragen-Popup.
 - 2.2.5: Das Umfragen-Icon ist aus der Seitenleiste raus (/poll im Chat bleibt). Die Twitch-Popups der Seitenleiste oeffnen im Dark Mode.
+- 2.2.6: Roter Live-Punkt oben links neben dem Kanalnamen in der Kanalliste (Live-Status aller Kanaele, Abfrage alle 60 Sekunden). Der Aktivitaetsfeed zeigt jetzt mehr: Piñata (sobald Twitch sie als Chat-Hinweis liefert), Watch Streaks, Bits-Abzeichen, Prime-Upgrades und Sub-Verlaengerungen, Hype Train, Spendenaktionen, Ziele, Umfragen, Vorhersagen sowie Stream-Start und -Ende. Neue Berechtigungen (Hype Train, Spenden, Ziele): einmal abmelden und neu anmelden.
 
 ## Danksagung
 

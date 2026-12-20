@@ -116,7 +116,7 @@ const fmtTime = (ts) => new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digi
 async function helix(method, path, params, body) {
   if (!S.token || !S.clientId) throw new Error('Nicht angemeldet');
   const u = new URL('https://api.twitch.tv/helix' + path);
-  for (const [k, v] of Object.entries(params || {})) u.searchParams.set(k, v);
+  for (const [k, v] of Object.entries(params || {})) { if (Array.isArray(v)) v.forEach((x) => u.searchParams.append(k, x)); else u.searchParams.set(k, v); }
   const r = await fetch(u, {
     method,
     headers: { Authorization: 'Bearer ' + S.token, 'Client-Id': S.clientId, 'Content-Type': 'application/json' },
@@ -940,6 +940,7 @@ function renderList() {
   ul.replaceChildren();
   for (const ch of S.channels.values()) {
     const li = el('li', (ch.name === S.active ? 'sel' : '') + (ch.mention && ch.name !== S.active ? ' ping' : ''));
+    if (ch.live) { const lv = el('span', 'liv'); lv.title = 'Live'; li.append(lv); }
     li.append(el('span', 'nm', ch.name));
     if (ch.mention) li.append(el('span', 'dot m'));
     if (li.classList.contains('ping')) li.style.animationDelay = -(performance.now() % 1400) + 'ms';
@@ -1369,7 +1370,7 @@ const ACTION_ICON = {
   raid: ['users', 'good'], unraid: ['users', ''], clear: ['xbox', 'bad'], approve_unban_request: ['check', 'good'], deny_unban_request: ['ban', 'bad'],
   add_blocked_term: ['shield', ''], remove_blocked_term: ['shield', ''], add_permitted_term: ['shield', ''], remove_permitted_term: ['shield', '']
 };
-const ACT_ICON = { shout: 'megaphone', reward: 'award', follow: 'heart', sub: 'star', gift: 'gift', raid: 'users', cheer: 'diamond' };
+const ACT_ICON = { shout: 'megaphone', reward: 'award', follow: 'heart', sub: 'star', gift: 'gift', raid: 'users', cheer: 'diamond', pinata: 'gift', hype: 'zap', charity: 'heart', goal: 'star', poll: 'list', pred: 'star', stream: 'zap', streak: 'zap', event: 'zap' };
 const feedOf = (ch) => ch.feed || (ch.feed = { automod: new Map(), activity: [], actions: [], err: {} });
 function pushFeed(ch, kind, item) {
   const a = feedOf(ch)[kind];
@@ -1418,14 +1419,19 @@ function giftFeed(ch, m) {
   }
   if (groups.size > 60) groups.delete(groups.keys().next().value);
 }
+const NOTICE_SKIP = new Set(['announcement', 'ritual', 'sharedchatnotice', 'unraid', 'modiversary']);
 function noticeFeed(ch, m) {
   const id = m.tags['msg-id'], text = m.tags['system-msg'];
   if (!text) return;
   let kind = null;
   if (['subgift', 'submysterygift'].includes(id)) { giftFeed(ch, m); return; }
-  if (['sub', 'resub'].includes(id)) kind = 'sub';
-  else if (['giftpaidupgrade', 'anongiftpaidupgrade', 'communitypayforward', 'standardpayforward'].includes(id)) kind = 'gift';
+  if (/pi[nñ]ata/i.test(id + ' ' + text)) kind = 'pinata';
+  else if (['sub', 'resub', 'primepaidupgrade', 'extendsub'].includes(id)) kind = 'sub';
+  else if (['giftpaidupgrade', 'anongiftpaidupgrade', 'communitypayforward', 'standardpayforward', 'rewardgift'].includes(id)) kind = 'gift';
   else if (id === 'raid') kind = 'raid';
+  else if (id === 'bitsbadgetier') kind = 'cheer';
+  else if (id === 'viewermilestone') kind = 'streak';
+  else if (!NOTICE_SKIP.has(id)) kind = 'event';
   if (kind) pushFeed(ch, 'activity', { kind, text });
 }
 function fmtModAction(e, ts) {
@@ -1632,6 +1638,15 @@ const ES_TYPES = [
   { type: 'channel.prediction.lock', v: '1', dock: 'side', key: 'pred', cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
   { type: 'channel.prediction.end', v: '1', dock: 'side', key: 'pred', cond: 'b', scope: [['channel:read:predictions', 'channel:manage:predictions']] },
   { type: 'channel.follow', v: '2', dock: 'activity', scope: [['moderator:read:followers']] },
+  { type: 'channel.hype_train.begin', v: '2', dock: 'activity', soft: true, cond: 'b', scope: [['channel:read:hype_train']] },
+  { type: 'channel.hype_train.end', v: '2', dock: 'activity', soft: true, cond: 'b', scope: [['channel:read:hype_train']] },
+  { type: 'channel.charity_campaign.donate', v: '1', dock: 'activity', soft: true, cond: 'b', scope: [['channel:read:charity']] },
+  { type: 'channel.goal.begin', v: '1', dock: 'activity', soft: true, cond: 'b', scope: [['channel:read:goals']] },
+  { type: 'channel.goal.end', v: '1', dock: 'activity', soft: true, cond: 'b', scope: [['channel:read:goals']] },
+  { type: 'channel.poll.begin', v: '1', dock: 'activity', soft: true, cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
+  { type: 'channel.poll.end', v: '1', dock: 'activity', soft: true, cond: 'b', scope: [['channel:read:polls', 'channel:manage:polls']] },
+  { type: 'stream.online', v: '1', dock: 'activity', soft: true, cond: 'b', scope: [] },
+  { type: 'stream.offline', v: '1', dock: 'activity', soft: true, cond: 'b', scope: [] },
   { type: 'channel.shoutout.create', v: '1', dock: 'chat', scope: [['moderator:read:shoutouts', 'moderator:manage:shoutouts']] },
   { type: 'channel.shoutout.receive', v: '1', dock: 'chat', scope: [['moderator:read:shoutouts', 'moderator:manage:shoutouts']] },
   { type: 'channel.channel_points_custom_reward_redemption.add', v: '1', dock: 'chat', scope: [['channel:read:redemptions', 'channel:manage:redemptions']] }
@@ -1695,7 +1710,7 @@ async function esSubscribe(ch) {
   for (const t of ES_TYPES) {
     const slot = t.dock === 'side' ? t.key : t.dock;
     if (t.dock === 'chat' ? (false) : !(pdShown() && S.prefs.pdOn[t.dock] !== false && S.prefs.pdOn[t.dock] !== undefined)) continue;
-    if (S.scopes && S.scopes.length && !t.scope.every((anyOf) => anyOf.some((s) => S.scopes.includes(s)))) { if (t.dock !== 'chat') f.err[slot] = RELOGIN; continue; }
+    if (S.scopes && S.scopes.length && !t.scope.every((anyOf) => anyOf.some((s) => S.scopes.includes(s)))) { if (t.dock !== 'chat' && !t.soft) f.err[slot] = RELOGIN; continue; }
     try {
       const r = await helix('POST', '/eventsub/subscriptions', null, {
         type: t.type, version: t.v,
@@ -1704,7 +1719,7 @@ async function esSubscribe(ch) {
       });
       const id = r && r.data && r.data[0] && r.data[0].id;
       if (id) { if (gen === ES.gen) ES.ids.push(id); else helix('DELETE', '/eventsub/subscriptions', { id }).catch(() => {}); }
-    } catch (e) { if (t.dock !== 'chat' && !/already exists|409/i.test(e.message)) f.err[slot] = 'Nicht verfügbar: ' + e.message; }
+    } catch (e) { if (t.dock !== 'chat' && !t.soft && !/already exists|409/i.test(e.message)) f.err[slot] = 'Nicht verfügbar: ' + e.message; }
     if (gen !== ES.gen) return;
   }
   if (S.active === ch.name) { renderPD(); }
@@ -1781,12 +1796,34 @@ function esEvent(type, e, ts) {
   } else if (type.startsWith('channel.poll.')) {
     const s = sideOf(ch);
     s.poll = normPoll(e, type.endsWith('.end'));
+    pushFeed(ch, 'activity', { kind: 'poll', text: (type.endsWith('.end') ? 'Umfrage beendet: ' : 'Umfrage gestartet: ') + (e.title || '') });
     if (type.endsWith('.end')) s.poll.status = sideStatus(e.status) || 'COMPLETED';
     if (S.active === ch.name) renderSide();
   } else if (type.startsWith('channel.prediction.')) {
     const s = sideOf(ch), k = type.split('.')[2];
     s.pred = normPred(e, k === 'lock' ? 'LOCKED' : k === 'end' ? sideStatus(e.status) : 'ACTIVE');
+    if (k === 'begin') pushFeed(ch, 'activity', { kind: 'pred', text: 'Vorhersage gestartet: ' + (e.title || '') });
+    else if (k === 'end') {
+      const win = (e.outcomes || []).find((o) => o.id === e.winning_outcome_id);
+      pushFeed(ch, 'activity', { kind: 'pred', text: 'Vorhersage beendet: ' + (e.title || '') + (win ? ' – Gewinner: ' + win.title : e.status === 'canceled' ? ' (abgebrochen)' : '') });
+    }
     if (S.active === ch.name) renderSide();
+  } else if (type === 'channel.hype_train.begin') {
+    pushFeed(ch, 'activity', { kind: 'hype', text: 'Hype Train gestartet' + (e.level ? ' (Level ' + e.level + ')' : '') });
+  } else if (type === 'channel.hype_train.end') {
+    pushFeed(ch, 'activity', { kind: 'hype', text: 'Hype Train beendet' + (e.level ? ' bei Level ' + e.level : '') + (e.total ? ' (' + Number(e.total).toLocaleString('de-DE') + ' Punkte)' : '') });
+  } else if (type === 'channel.charity_campaign.donate') {
+    const am = e.amount || {}, val = (Number(am.value) || 0) / 10 ** (Number(am.decimal_places) || 0);
+    pushFeed(ch, 'activity', { kind: 'charity', text: `${e.user_name || e.user_login} spendet ${val.toLocaleString('de-DE')} ${am.currency || ''} an ${e.charity_name || 'die Spendenaktion'}` });
+  } else if (type === 'channel.goal.begin' || type === 'channel.goal.end') {
+    const end = type.endsWith('.end');
+    pushFeed(ch, 'activity', { kind: 'goal', text: (end ? (e.is_achieved ? 'Ziel erreicht: ' : 'Ziel beendet: ') : 'Neues Ziel: ') + (e.description || e.type || '') + (e.target_amount ? ` (${e.current_amount || 0}/${e.target_amount})` : '') });
+  } else if (type === 'stream.online') {
+    ch.live = true; if (ch.info) ch.info.live = true; renderList(); if (S.active === ch.name) renderInfo();
+    pushFeed(ch, 'activity', { kind: 'stream', text: 'Stream gestartet' });
+  } else if (type === 'stream.offline') {
+    ch.live = false; if (ch.info) ch.info.live = false; renderList(); if (S.active === ch.name) renderInfo();
+    pushFeed(ch, 'activity', { kind: 'stream', text: 'Stream beendet' });
   } else if (type === 'channel.follow') {
     pushFeed(ch, 'activity', { kind: 'follow', text: (e.user_name || e.user_login) + ' folgt jetzt.' });
   }
@@ -2191,6 +2228,7 @@ async function refreshInfo(ch) {
     viewers: known ? (live ? live.viewer_count : 0) : prev.viewers || 0
   };
   ch.infoAt = Date.now();
+  if (known && ch.live !== !!live) { ch.live = !!live; renderList(); }
   if (S.active === ch.name) renderInfo();
 }
 function renderInfo() {
@@ -2215,6 +2253,27 @@ function renderInfo() {
   box.title = (i.live ? Number(i.viewers).toLocaleString('de-DE') + ' Zuschauer · ' : i.known ? 'Offline · ' : '') + txt;
 }
 setInterval(() => { const ch = cur(); if (ch) { refreshInfo(ch); refreshPin(ch); } }, 30000);
+
+/* Live-Punkt in der Kanalliste: alle Kanaele in einer Abfrage (bis 100 pro Anfrage) */
+async function refreshLive() {
+  if (!S.user || !S.token || !S.channels.size) return;
+  const names = [...S.channels.keys()];
+  const live = new Set();
+  try {
+    for (let i = 0; i < names.length; i += 100) {
+      const j = await helix('GET', '/streams', { user_login: names.slice(i, i + 100), first: 100 });
+      for (const d of (j && j.data) || []) if (d.type === 'live' || !d.type) live.add(String(d.user_login).toLowerCase());
+    }
+  } catch { return; }
+  let changed = false;
+  for (const ch of S.channels.values()) {
+    const v = live.has(ch.name);
+    if (!!ch.live !== v) { ch.live = v; changed = true; if (ch.info) ch.info.live = v; }
+  }
+  if (changed) { renderList(); renderInfo(); }
+}
+setInterval(refreshLive, 60000);
+setTimeout(refreshLive, 4000);
 
 /* ---------- 7TV Paints ---------- */
 const P = { map: new Map(), defs: new Map(), tried: new Set(), queue: [], active: 0, bulk: false };

@@ -7,7 +7,7 @@ const el = (tag, cls, text) => {
   return e;
 };
 const PAL = ['#FF4D4D', '#FF8A3D', '#E6B800', '#4CD964', '#32ADE6', '#5E5CE6', '#BF5AF2', '#FF5C93', '#2EC4B6', '#A3D977'];
-const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true, hoverBar: true, hoverReply: true, hoverDel: true, hoverTo: true, hoverBan: true, frontBar: false, frontHover: false, frontDel: true, frontTo: true, frontBan: true, emBttv: true, emFfz: true, accent2: '#edc54f', look: 'basic' };
+const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true, hoverBar: true, hoverReply: true, hoverDel: true, hoverTo: true, hoverBan: true, frontBar: false, frontDel: true, frontT60: true, frontT120: true, frontT300: true, frontT600: true, frontT3600: true, frontT28800: true, frontT86400: true, frontT604800: true, frontT1209600: true, frontBan: true, emBttv: true, emFfz: true, accent2: '#edc54f', look: 'basic' };
 const defButtons = () => [60, 600, 3600, 86400].map((secs) => ({ type: 'timeout', secs, reason: '', label: '' }))
   .concat([{ type: 'ban', reason: '', label: '' }, { type: 'unban', reason: '', label: '' }]);
 const defDocks = () => ({
@@ -51,8 +51,7 @@ function normPrefs(p) {
   out.accent2 = /^#[0-9a-f]{6}$/i.test(p.accent2 || '') ? p.accent2.toLowerCase() : '#edc54f';
   out.hoverReply = p.hoverReply !== false;
   out.frontBar = p.frontBar === true;
-  out.frontHover = p.frontHover === true;
-  for (const k of ['frontDel', 'frontTo', 'frontBan']) out[k] = p[k] !== false;
+  for (const k of ['frontDel', 'frontBan', 'frontT60', 'frontT120', 'frontT300', 'frontT600', 'frontT3600', 'frontT28800', 'frontT86400', 'frontT604800', 'frontT1209600']) out[k] = p[k] !== false;
   for (const k of ['hoverDel', 'hoverTo', 'hoverBan']) out[k] = p[k] !== undefined ? p[k] !== false : p.hoverMod !== false;
   out.viewMode = p.viewMode === 'player' ? 'player' : 'chat';
   out.look = p.look === 'glass' ? 'glass' : 'basic';
@@ -1950,7 +1949,7 @@ function initPD() {
   for (const k of [...PD, 'side']) {
     $('#pdChk' + k[0].toUpperCase() + k.slice(1)).addEventListener('change', (e) => { S.prefs.pdOn[k] = e.target.checked; changePrefs(); });
   }
-  for (const [id, k] of [['hoverBarChk', 'hoverBar'], ['hoverReplyChk', 'hoverReply'], ['hoverDelChk', 'hoverDel'], ['hoverToChk', 'hoverTo'], ['hoverBanChk', 'hoverBan'], ['frontBarChk', 'frontBar'], ['frontHoverChk', 'frontHover'], ['frontDelChk', 'frontDel'], ['frontToChk', 'frontTo'], ['frontBanChk', 'frontBan']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); });
+  for (const [id, k] of [['hoverBarChk', 'hoverBar'], ['hoverReplyChk', 'hoverReply'], ['hoverDelChk', 'hoverDel'], ['hoverToChk', 'hoverTo'], ['hoverBanChk', 'hoverBan'], ['frontBarChk', 'frontBar'], ['frontDelChk', 'frontDel'], ['frontT60Chk', 'frontT60'], ['frontT120Chk', 'frontT120'], ['frontT300Chk', 'frontT300'], ['frontT600Chk', 'frontT600'], ['frontT3600Chk', 'frontT3600'], ['frontT28800Chk', 'frontT28800'], ['frontT86400Chk', 'frontT86400'], ['frontT604800Chk', 'frontT604800'], ['frontT1209600Chk', 'frontT1209600'], ['frontBanChk', 'frontBan']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); });
   for (const [id, k] of [['emBttvChk', 'emBttv'], ['emFfzChk', 'emFfz']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); rebuildAll(); });
   $('#modbarChk').addEventListener('change', (e) => { S.prefs.modbar = e.target.checked; changePrefs(); });
   $('#pdReset').onclick = () => { S.prefs.pdW = { ...PD_DEF.w }; S.prefs.pdH = PD_DEF.h; changePrefs(); };
@@ -1960,7 +1959,7 @@ function initPD() {
 
 function applyView() {
   for (const [k, a] of [['hoverBar', 'hbar'], ['hoverReply', 'hreply'], ['hoverDel', 'hdel'], ['hoverTo', 'hto'], ['hoverBan', 'hban']]) document.documentElement.dataset[a] = S.prefs[k] === false ? 'off' : 'on';
-  for (const [k, a] of [['frontBar', 'fbar'], ['frontHover', 'fbhover'], ['frontDel', 'fbdel'], ['frontTo', 'fbto'], ['frontBan', 'fbban']]) document.documentElement.dataset[a] = S.prefs[k] ? 'on' : 'off';
+  for (const [k, a] of [['frontBar', 'fbar'], ['frontDel', 'fbdel'], ['frontBan', 'fbban'], ['frontT60', 'fbt60'], ['frontT120', 'fbt120'], ['frontT300', 'fbt300'], ['frontT600', 'fbt600'], ['frontT3600', 'fbt3600'], ['frontT28800', 'fbt28800'], ['frontT86400', 'fbt86400'], ['frontT604800', 'fbt604800'], ['frontT1209600', 'fbt1209600']]) document.documentElement.dataset[a] = S.prefs[k] ? 'on' : 'off';
   const player = S.prefs.viewMode === 'player', root = document.documentElement;
   if (player) root.dataset.view = 'player'; else delete root.dataset.view;
   root.style.setProperty('--chatW', S.prefs.playerChatW + 'px');
@@ -2057,7 +2056,7 @@ function renderSettings() {
   $('#hoverDelChk').checked = S.prefs.hoverDel !== false;
   $('#hoverToChk').checked = S.prefs.hoverTo !== false;
   $('#hoverBanChk').checked = S.prefs.hoverBan !== false;
-  for (const [id, k] of [['frontBarChk', 'frontBar'], ['frontHoverChk', 'frontHover'], ['frontDelChk', 'frontDel'], ['frontToChk', 'frontTo'], ['frontBanChk', 'frontBan']]) $('#' + id).checked = !!S.prefs[k];
+  for (const [id, k] of [['frontBarChk', 'frontBar'], ['frontDelChk', 'frontDel'], ['frontBanChk', 'frontBan'], ['frontT60Chk', 'frontT60'], ['frontT120Chk', 'frontT120'], ['frontT300Chk', 'frontT300'], ['frontT600Chk', 'frontT600'], ['frontT3600Chk', 'frontT3600'], ['frontT28800Chk', 'frontT28800'], ['frontT86400Chk', 'frontT86400'], ['frontT604800Chk', 'frontT604800'], ['frontT1209600Chk', 'frontT1209600']]) $('#' + id).checked = !!S.prefs[k];
   for (const k of [...PD, 'side']) $('#pdChk' + k[0].toUpperCase() + k.slice(1)).checked = !!S.prefs.pdOn[k];
   renderA2();
   $('#fsRange').value = S.prefs.fontSize;

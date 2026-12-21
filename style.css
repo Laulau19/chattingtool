@@ -678,14 +678,21 @@ html[data-look="glass"] #pdRail{background:color-mix(in srgb,var(--bg2) 76%,tran
 /* v2.2.7: Mod-Schaltflaechen vor den Nachrichten (Chatterino-Stil) */
 .mbar{display:none;vertical-align:middle;align-items:center;gap:1px;margin:0 6px 0 2px}
 html[data-fbar="on"] .is-mod .msg .mbar{display:inline-flex}
-html[data-fbar="on"][data-fbhover="on"] .is-mod .msg .mbar{visibility:hidden}
-html[data-fbar="on"][data-fbhover="on"] .is-mod .msg:hover .mbar{visibility:visible}
 .mbar .mb{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:16px;height:22px;padding:0 1px;border:0;border-radius:4px;background:none;color:var(--dim);cursor:pointer;line-height:.95;font-family:inherit}
 .mbar .mb b{font-size:10px;font-weight:600}
 .mbar .mb i{font-size:9px;font-style:normal}
 .mbar .mb svg{display:block}
 .mbar .mb:hover{background:var(--hover);color:var(--text)}
 .mbar .mb-ban:hover,.mbar .mb-del:hover{color:var(--red)}
-html[data-fbdel="off"] .mbar .mb-del,html[data-fbto="off"] .mbar .mb-to,html[data-fbban="off"] .mbar .mb-ban{display:none}
+html[data-fbdel="off"] .mbar .mb-del,html[data-fbban="off"] .mbar .mb-ban,
+html[data-fbt60="off"] .mbar .mb-to[data-s="60"],
+html[data-fbt120="off"] .mbar .mb-to[data-s="120"],
+html[data-fbt300="off"] .mbar .mb-to[data-s="300"],
+html[data-fbt600="off"] .mbar .mb-to[data-s="600"],
+html[data-fbt3600="off"] .mbar .mb-to[data-s="3600"],
+html[data-fbt28800="off"] .mbar .mb-to[data-s="28800"],
+html[data-fbt86400="off"] .mbar .mb-to[data-s="86400"],
+html[data-fbt604800="off"] .mbar .mb-to[data-s="604800"],
+html[data-fbt1209600="off"] .mbar .mb-to[data-s="1209600"]{display:none}
 .msg[data-prot="b"] .mbar{display:none!important}
 .msg[data-prot="m"] .mbar .mb-to,.msg[data-prot="m"] .mbar .mb-ban{display:none}

@@ -7,7 +7,7 @@ const el = (tag, cls, text) => {
   return e;
 };
 const PAL = ['#FF4D4D', '#FF8A3D', '#E6B800', '#4CD964', '#32ADE6', '#5E5CE6', '#BF5AF2', '#FF5C93', '#2EC4B6', '#A3D977'];
-const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true, hoverBar: true, hoverReply: true, hoverDel: true, hoverTo: true, hoverBan: true, emBttv: true, emFfz: true, accent2: '#edc54f', look: 'basic' };
+const DEF_PREFS = { theme: 'system', fontSize: 14, paints: true, dividers: false, timestamps: true, mentionSound: false, soundVolume: 60, viewMode: 'chat', playerChatW: 380, modbar: true, hoverBar: true, hoverReply: true, hoverDel: true, hoverTo: true, hoverBan: true, frontBar: false, frontHover: false, frontDel: true, frontTo: true, frontBan: true, emBttv: true, emFfz: true, accent2: '#edc54f', look: 'basic' };
 const defButtons = () => [60, 600, 3600, 86400].map((secs) => ({ type: 'timeout', secs, reason: '', label: '' }))
   .concat([{ type: 'ban', reason: '', label: '' }, { type: 'unban', reason: '', label: '' }]);
 const defDocks = () => ({
@@ -50,6 +50,9 @@ function normPrefs(p) {
   out.emFfz = p.emFfz !== false;
   out.accent2 = /^#[0-9a-f]{6}$/i.test(p.accent2 || '') ? p.accent2.toLowerCase() : '#edc54f';
   out.hoverReply = p.hoverReply !== false;
+  out.frontBar = p.frontBar === true;
+  out.frontHover = p.frontHover === true;
+  for (const k of ['frontDel', 'frontTo', 'frontBan']) out[k] = p[k] !== false;
   for (const k of ['hoverDel', 'hoverTo', 'hoverBan']) out[k] = p[k] !== undefined ? p[k] !== false : p.hoverMod !== false;
   out.viewMode = p.viewMode === 'player' ? 'player' : 'chat';
   out.look = p.look === 'glass' ? 'glass' : 'basic';
@@ -502,6 +505,11 @@ function renderReplyBar() {
   $('#replyText').textContent = `Antwort an @${ch.replyTo.name}: ${ch.replyTo.text}`;
   rb.hidden = false;
 }
+/* Schaltflaechen vor jeder Nachricht (Chatterino-Stil): Loeschen, Timeouts, Bann */
+const MB_TO = [['1', 'm', 60, '1 Min'], ['2', 'm', 120, '2 Min'], ['sp', 'am', 300, 'Spam (5 Min)'], ['10', 'm', 600, '10 Min'], ['1', 'h', 3600, '1 Std'], ['8', 'h', 28800, '8 Std'], ['1', 'd', 86400, '1 Tag'], ['1', 'w', 604800, '1 Woche'], ['2', 'w', 1209600, '2 Wochen']];
+const MBAR_HTML = `<button type="button" class="mb mb-del" data-a="del" title="Nachricht löschen">${pxSvg('trash', 14)}</button>`
+  + MB_TO.map(([n, u, s2, t]) => `<button type="button" class="mb mb-to" data-a="to" data-s="${s2}" title="Timeout ${t}"><b>${n}</b><i>${u}</i></button>`).join('')
+  + `<button type="button" class="mb mb-ban" data-a="ban" title="Bann">${pxSvg('ban', 14)}</button>`;
 function addMessage(ch, m) {
   let text = m.text, action = false;
   if (text.startsWith('\x01ACTION ')) { action = true; text = text.slice(8).replace(/\x01$/, ''); }
@@ -535,6 +543,12 @@ function addMessage(ch, m) {
     if (known) paintSrcAvatar(av, known); else loadSrcAvatar(m.srcRoom);
     row.append(av);
     if (foreign) loadRoomBadges(m.srcRoom);
+  }
+  if (m.id && m.uid && !m.self && !(S.user && m.login === S.user.login)) {
+    const mbEl = el('span', 'mbar'); mbEl.innerHTML = MBAR_HTML; row.append(mbEl);
+    const bs = String(m.badges || '');
+    if (/(^|,)(broadcaster|staff|admin|global_mod)\//.test(bs)) row.dataset.prot = 'b';
+    else if (/(^|,)moderator\//.test(bs)) row.dataset.prot = 'm';
   }
   const bw = el('span', 'badges');
   fillBadgeSpan(ch, bw, badgesStr, foreign ? m.srcRoom : null, foreign ? m.srcBadgeInfo : m.badgeInfo);
@@ -630,7 +644,7 @@ const CMD_SCOPE = (() => {
   add('prediction lockprediction cancelprediction resolveprediction', 'channel:manage:predictions');
   return m;
 })();
-const HELP_TEXT = 'Befehle: /pin [id] [30s-30m] /unpin /poll [60s] Frage | A | B /endpoll /prediction [2m] Frage | A | B /lockprediction /cancelprediction /resolveprediction <nr> /ban /unban /timeout /untimeout /delete /clear /warn /mod /unmod /vip /unvip /mods /vips '
+const HELP_TEXT = 'Befehle: /pin [id] [30s-30m] [Text] /unpin /poll [60s] Frage | A | B /endpoll /prediction [2m] Frage | A | B /lockprediction /cancelprediction /resolveprediction <nr> /ban /unban /timeout /untimeout /delete /clear /warn /mod /unmod /vip /unvip /mods /vips '
   + '/announce (+blue|green|orange|purple) /shoutout /raid /unraid /marker /commercial /color /w /block /unblock '
   + '/shield /shieldoff /slow /slowoff /subscribers /subscribersoff /followers /followersoff /emoteonly /emoteonlyoff '
   + '/uniquechat /uniquechatoff /me /help';
@@ -723,11 +737,31 @@ async function runCommand(ch, text) {
       case 'shield': await helix('PUT', '/moderation/shield_mode', base(ch), { is_active: true }); info('Schutzmodus eingeschaltet.'); break;
       case 'shieldoff': await helix('PUT', '/moderation/shield_mode', base(ch), { is_active: false }); info('Schutzmodus ausgeschaltet.'); break;
       case 'pin': {
-        let id = null, secs = null;
-        for (const x of a) {
+        let id = null, secs = null, txt = '';
+        for (let i = 0; i < a.length; i++) {
+          const x = a[i];
           if (/^[0-9a-f]{8}-[0-9a-f-]{20,}$/i.test(x)) id = x;
-          else if (/^\d+[sm]$/i.test(x)) secs = parseDur(x);
-          else throw new Error('Format: /pin [Nachrichten-ID] [30s bis 30m]');
+          else if (/^\d+[sm]$/i.test(x) && !txt) secs = parseDur(x);
+          else { txt = a.slice(i).join(' ').replace(/^["“„]\s*|\s*["”“]$/g, '').trim(); break; }
+        }
+        if (txt) {
+          // /pin Text: Nachricht senden und anpinnen (ohne Dauer bis zum Stream-Ende)
+          if (S.scopes && S.scopes.length && !S.scopes.includes('user:write:chat')) throw new Error('Dafür ist eine neue Berechtigung nötig: bitte einmal abmelden und neu anmelden.');
+          const r = await helix('POST', '/chat/messages', null, { broadcaster_id: ch.id, sender_id: S.user.id, message: txt });
+          const d = r && r.data && r.data[0];
+          if (!d || d.is_sent === false) throw new Error((d && d.drop_reason && d.drop_reason.message) || 'Die Nachricht wurde nicht gesendet.');
+          id = d.message_id;
+          const pinParams = { ...base(ch), message_id: id };
+          if (secs) pinParams.duration_seconds = Math.min(Math.max(secs, 30), 1800);
+          let lastErr = null;
+          for (let t = 0; t < 3; t++) {
+            await new Promise((ok) => setTimeout(ok, t ? 1000 : 600));
+            try { await helix('PUT', '/chat/pins', pinParams); lastErr = null; break; } catch (e) { lastErr = e; }
+          }
+          if (lastErr) throw lastErr;
+          info(secs ? 'Nachricht gesendet und angepinnt.' : 'Nachricht gesendet und bis zum Stream-Ende angepinnt.');
+          refreshPin(ch);
+          break;
         }
         if (!id) {
           const last = [...ch.box.querySelectorAll('.msg[data-id]')].filter((r) => r.dataset.login !== S.user.login).pop();
@@ -737,7 +771,7 @@ async function runCommand(ch, text) {
         const params = { ...base(ch), message_id: id };
         if (secs) params.duration_seconds = Math.min(Math.max(secs, 30), 1800);
         await helix('PUT', '/chat/pins', params);
-        info('Nachricht angepinnt.');
+        info(secs ? 'Nachricht angepinnt.' : 'Nachricht bis zum Stream-Ende angepinnt.');
         refreshPin(ch);
         break;
       }
@@ -1212,6 +1246,19 @@ async function send() {
 }
 
 /* ---------- Wire up UI ---------- */
+function bindFrontBar() {
+  $('#stage').addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.mbar .mb');
+    if (!b) return;
+    e.stopPropagation();
+    const row = b.closest('.msg'), ch = cur();
+    if (!row || !ch) return;
+    const uid = row.dataset.uid, id = row.dataset.id, a = b.dataset.a;
+    if (a === 'del' && id) mod.del(ch, id);
+    else if (a === 'to' && uid) mod.timeout(ch, uid, Number(b.dataset.s), b.dataset.s === '300' ? 'Spam' : '');
+    else if (a === 'ban' && uid) mod.ban(ch, uid);
+  });
+}
 function bindEmotePop() {
   const pop = $('#emotePop'), big = pop.querySelector('img');
   const hide = () => { pop.hidden = true; };
@@ -1235,6 +1282,7 @@ function bindEmotePop() {
 }
 function bindUI() {
   bindEmotePop();
+  bindFrontBar();
   $('#pinX').addEventListener('click', () => { const ch = cur(); if (ch) runCommand(ch, '/unpin'); });
   $('#wMin').onclick = () => api.minimize();
   $('#wMax').onclick = () => api.maximize();
@@ -1902,7 +1950,7 @@ function initPD() {
   for (const k of [...PD, 'side']) {
     $('#pdChk' + k[0].toUpperCase() + k.slice(1)).addEventListener('change', (e) => { S.prefs.pdOn[k] = e.target.checked; changePrefs(); });
   }
-  for (const [id, k] of [['hoverBarChk', 'hoverBar'], ['hoverReplyChk', 'hoverReply'], ['hoverDelChk', 'hoverDel'], ['hoverToChk', 'hoverTo'], ['hoverBanChk', 'hoverBan']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); });
+  for (const [id, k] of [['hoverBarChk', 'hoverBar'], ['hoverReplyChk', 'hoverReply'], ['hoverDelChk', 'hoverDel'], ['hoverToChk', 'hoverTo'], ['hoverBanChk', 'hoverBan'], ['frontBarChk', 'frontBar'], ['frontHoverChk', 'frontHover'], ['frontDelChk', 'frontDel'], ['frontToChk', 'frontTo'], ['frontBanChk', 'frontBan']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); });
   for (const [id, k] of [['emBttvChk', 'emBttv'], ['emFfzChk', 'emFfz']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); rebuildAll(); });
   $('#modbarChk').addEventListener('change', (e) => { S.prefs.modbar = e.target.checked; changePrefs(); });
   $('#pdReset').onclick = () => { S.prefs.pdW = { ...PD_DEF.w }; S.prefs.pdH = PD_DEF.h; changePrefs(); };
@@ -1912,6 +1960,7 @@ function initPD() {
 
 function applyView() {
   for (const [k, a] of [['hoverBar', 'hbar'], ['hoverReply', 'hreply'], ['hoverDel', 'hdel'], ['hoverTo', 'hto'], ['hoverBan', 'hban']]) document.documentElement.dataset[a] = S.prefs[k] === false ? 'off' : 'on';
+  for (const [k, a] of [['frontBar', 'fbar'], ['frontHover', 'fbhover'], ['frontDel', 'fbdel'], ['frontTo', 'fbto'], ['frontBan', 'fbban']]) document.documentElement.dataset[a] = S.prefs[k] ? 'on' : 'off';
   const player = S.prefs.viewMode === 'player', root = document.documentElement;
   if (player) root.dataset.view = 'player'; else delete root.dataset.view;
   root.style.setProperty('--chatW', S.prefs.playerChatW + 'px');
@@ -2008,6 +2057,7 @@ function renderSettings() {
   $('#hoverDelChk').checked = S.prefs.hoverDel !== false;
   $('#hoverToChk').checked = S.prefs.hoverTo !== false;
   $('#hoverBanChk').checked = S.prefs.hoverBan !== false;
+  for (const [id, k] of [['frontBarChk', 'frontBar'], ['frontHoverChk', 'frontHover'], ['frontDelChk', 'frontDel'], ['frontToChk', 'frontTo'], ['frontBanChk', 'frontBan']]) $('#' + id).checked = !!S.prefs[k];
   for (const k of [...PD, 'side']) $('#pdChk' + k[0].toUpperCase() + k.slice(1)).checked = !!S.prefs.pdOn[k];
   renderA2();
   $('#fsRange').value = S.prefs.fontSize;

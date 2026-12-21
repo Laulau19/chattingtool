@@ -18,7 +18,7 @@ try {
 } catch { /* keine eingebaute ID */ }
 const SCOPES = [
   'chat:read', 'chat:edit',
-  'channel:read:hype_train', 'channel:read:charity', 'channel:read:goals',
+  'user:write:chat', 'channel:read:hype_train', 'channel:read:charity', 'channel:read:goals',
   'moderator:manage:banned_users',
   'moderator:manage:chat_messages',
   'moderator:manage:chat_settings',
@@ -113,7 +113,7 @@ function cleanPrefs(p) {
   if (typeof p.mentionSound === 'boolean') o.mentionSound = p.mentionSound;
   if (Number.isFinite(p.soundVolume)) o.soundVolume = Math.min(100, Math.max(0, Math.round(p.soundVolume)));
   if (typeof p.modbar === 'boolean') o.modbar = p.modbar;
-  for (const k of ['hoverBar', 'hoverReply', 'hoverMod', 'hoverDel', 'hoverTo', 'hoverBan', 'emBttv', 'emFfz']) if (typeof p[k] === 'boolean') o[k] = p[k];
+  for (const k of ['hoverBar', 'hoverReply', 'hoverMod', 'hoverDel', 'hoverTo', 'hoverBan', 'frontBar', 'frontHover', 'frontDel', 'frontTo', 'frontBan', 'emBttv', 'emFfz']) if (typeof p[k] === 'boolean') o[k] = p[k];
   if (typeof p.accent2 === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.accent2)) o.accent2 = p.accent2.toLowerCase();
   if (typeof p.timestamps === 'boolean') o.timestamps = p.timestamps;
   if (typeof p.paints === 'boolean') o.paints = p.paints;

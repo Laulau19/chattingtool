@@ -510,6 +510,7 @@ const MBAR_HTML = `<button type="button" class="mb mb-del" data-a="del" title="N
   + MB_TO.map(([n, u, s2, t]) => `<button type="button" class="mb mb-to" data-a="to" data-s="${s2}" title="Timeout ${t}"><b>${n}</b><i>${u}</i></button>`).join('')
   + `<button type="button" class="mb mb-ban" data-a="ban" title="Bann">${pxSvg('ban', 14)}</button>`;
 function addMessage(ch, m) {
+  if (m.id && ch.susSynth && ch.susSynth.has(m.id)) { ch.susSynth.delete(m.id); return; } // schon aus dem Event angezeigt
   let text = m.text, action = false;
   if (text.startsWith('\x01ACTION ')) { action = true; text = text.slice(8).replace(/\x01$/, ''); }
   let emotesTag = m.emotes;
@@ -522,6 +523,7 @@ function addMessage(ch, m) {
   }
   const row = el('div', 'msg' + (action ? ' action' : '') + (m.first ? ' first' : ''));
   if (m.id) row.dataset.id = m.id;
+  if (m.id && ch.susIds && ch.susIds.has(m.id)) { row.classList.add('sus'); row.title = ch.susIds.get(m.id); }
   row.dataset.login = m.login;
   if (m.uid) row.dataset.uid = m.uid;
   if (m.reply && m.reply.id) {
@@ -929,8 +931,9 @@ function handleLine(line) {
       break;
     case 'PRIVMSG':
       if (ch) {
-        addMessage(ch, msgFromIrc(m));
-        if (Number(m.tags.bits) > 0) pushFeed(ch, 'activity', { kind: 'cheer', text: `${m.tags['display-name'] || ''} cheert ${m.tags.bits} Bits.` });
+        const mi = msgFromIrc(m);
+        addMessage(ch, mi);
+        if (Number(m.tags.bits) > 0) pushFeed(ch, 'activity', { kind: 'cheer', text: `${m.tags['display-name'] || ''} cheert ${m.tags.bits} Bits.`, user: { login: mi.login, name: mi.name, uid: mi.uid } });
       }
       break;
     case 'USERNOTICE':
@@ -1450,7 +1453,7 @@ function giftFeed(ch, m) {
     const total = Number(t['msg-param-sender-count']) || 0;
     if (g) { g.count = Math.max(g.count, n); g.total = total || g.total; g.fixed = true; g.item.text = build(g); if (S.active === ch.name) renderPD('activity'); return; }
     g = { who, count: n, plan, total, fixed: true, item: { kind: 'gift', text: '' } };
-    g.item.text = build(g); groups.set(key, g);
+    g.item.text = build(g); g.item.user = anon ? null : { login: t.login, name: who, uid: t['user-id'] || '' }; groups.set(key, g);
     pushFeed(ch, 'activity', g.item);
     g.item = feedOf(ch).activity[0];
   } else { // subgift
@@ -1460,7 +1463,7 @@ function giftFeed(ch, m) {
       return;
     }
     g = { who, count: 1, plan, to, total: 0, fixed: false, item: { kind: 'gift', text: '' } };
-    g.item.text = build(g); groups.set(key, g);
+    g.item.text = build(g); g.item.user = anon ? null : { login: t.login, name: who, uid: t['user-id'] || '' }; groups.set(key, g);
     pushFeed(ch, 'activity', g.item);
     g.item = feedOf(ch).activity[0];
   }
@@ -1479,7 +1482,8 @@ function noticeFeed(ch, m) {
   else if (id === 'bitsbadgetier') kind = 'cheer';
   else if (id === 'viewermilestone') kind = 'streak';
   else if (!NOTICE_SKIP.has(id)) kind = 'event';
-  if (kind) pushFeed(ch, 'activity', { kind, text });
+  const t = m.tags, anon = !t.login || t.login === 'ananonymousgifter';
+  if (kind) pushFeed(ch, 'activity', { kind, text, user: anon ? null : { login: t.login, name: t['display-name'] || t.login, uid: t['user-id'] || '' } });
 }
 function fmtModAction(e, ts) {
   let a = e.action || '';
@@ -1550,6 +1554,18 @@ function pdRow(kind, it) {
     row.append(document.createTextNode(it.text));
   } else {
     row.append(el('span', 'who', it.mod + ' '), document.createTextNode(it.text));
+  }
+  if (kind !== 'automod') {
+    // Rechtsklick: Usercard. Auf dem Moderator-Namen der Moderator, sonst der betroffene User
+    const card = (u, e) => { const c = cur(); if (c && u && u.login) openUserCard(e, c, { name: u.name || u.login, login: u.login, uid: u.uid || '', color: '' }); };
+    if (it.user || it.modUser) {
+      row.classList.add('hasuser');
+      row.title = 'Rechtsklick: Usercard';
+      row.addEventListener('contextmenu', (e) => {
+        const onWho = e.target.closest && e.target.closest('.who');
+        card(onWho && it.modUser ? it.modUser : (it.user || it.modUser), e);
+      });
+    }
   }
   return row;
 }
@@ -1634,11 +1650,30 @@ async function sideLoad(key) {
   } catch (e) { setTimeout(() => { s.loaded[key] = false; }, 30000); s.err[key] = /scope|permission|403|401/i.test(e.message) ? RELOGIN : e.message; }
   if (cur() === ch) renderSide();
 }
+/* Nachricht eines verdaechtigen Users: im Chat orange hinterlegen, ggf. selbst einfuegen */
+function susMessage(ch, e, why) {
+  const id = e.message.message_id, label = 'Verdächtiger User: ' + why;
+  const ids = ch.susIds || (ch.susIds = new Map());
+  ids.set(id, label);
+  if (ids.size > 300) ids.delete(ids.keys().next().value);
+  const mark = () => {
+    for (const r of ch.box.querySelectorAll('.msg[data-id]')) if (r.dataset.id === id) { r.classList.add('sus'); r.title = label; return true; }
+    return false;
+  };
+  if (mark()) return;
+  setTimeout(() => {
+    if (mark()) return;
+    addMessage(ch, { id, uid: e.user_id, login: e.user_login, name: e.user_name || e.user_login, color: '', text: e.message.text || '', emotes: '', badges: '', ts: Date.now(), first: false, special: null, reply: null });
+    (ch.susSynth || (ch.susSynth = new Set())).add(id); // spaeter eintreffende IRC-Kopie ignorieren
+    const r = [...ch.box.querySelectorAll('.msg[data-id]')].find((x) => x.dataset.id === id);
+    if (r) { r.classList.add('sus'); r.title = label; }
+  }, 1500);
+}
 function sideCount(key, ch) {
   const s = sideOf(ch);
   if (key === 'unban') return s.unban.filter((x) => x.status === 'pending').length;
   if (key === 'rew') return s.rew.filter((x) => x.status === 'UNFULFILLED').length;
-  if (key === 'susp') return s.susp.length;
+  if (key === 'susp') return new Set(s.susp.map((x) => x.uid || x.login)).size;
   if (key === 'poll') return s.poll && s.poll.status === 'ACTIVE' ? 1 : 0;
   if (key === 'pred') return s.pred && ['ACTIVE', 'LOCKED'].includes(s.pred.status) ? 1 : 0;
   return 0;
@@ -1658,7 +1693,7 @@ function renderSide() {
     b.type = 'button'; b.title = SIDE[k].title + ' (Twitch-Popup)'; b.setAttribute('aria-label', SIDE[k].title);
     b.innerHTML = pxSvg(SIDE[k].ic, 18);
     const n = sideCount(k, ch);
-    if (n) b.append(el('span', 'rn' + (k === 'unban' || k === 'rew' ? ' hot' : ''), String(Math.min(n, 99))));
+    if (n) b.append(el('span', 'rn' + (k === 'unban' || k === 'rew' || k === 'susp' ? ' hot' : ''), String(Math.min(n, 99))));
     b.addEventListener('click', () => { const c = cur(); if (c && window.api && window.api.openSide) window.api.openSide({ kind: k, channel: c.name }); });
     rail.append(b);
   }
@@ -1797,13 +1832,17 @@ function esEvent(type, e, ts) {
   } else if (type === 'channel.moderate') {
     const act = (e.action || '').replace(/^shared_chat_/, '');
     if (act === 'warn' && warnSeen(ch, (e.warn || {}).user_login || (e.warn || {}).user_name)) return;
-    pushFeed(ch, 'actions', { act, mod: e.moderator_user_name || e.moderator_user_login, text: fmtModAction(e, ts) });
+    {
+      const o = e[e.action] || e['shared_chat_' + e.action] || e[act] || {};
+      pushFeed(ch, 'actions', { act, mod: e.moderator_user_name || e.moderator_user_login, modUser: { login: e.moderator_user_login, name: e.moderator_user_name, uid: e.moderator_user_id },
+        user: o.user_login ? { login: o.user_login, name: o.user_name || o.user_login, uid: o.user_id || '' } : null, text: fmtModAction(e, ts) });
+    }
   } else if (type === 'channel.warning.send') {
     if (warnSeen(ch, e.user_login || e.user_name)) return;
     const rules = (e.chat_rules_cited || []).length ? ' · Regeln: ' + e.chat_rules_cited.join(', ') : '';
-    pushFeed(ch, 'actions', { act: 'warn', mod: e.moderator_user_name || e.moderator_user_login, text: `verwarnte ${e.user_login || e.user_name}${e.reason ? ' (' + e.reason + ')' : ''}${rules}` });
+    pushFeed(ch, 'actions', { act: 'warn', mod: e.moderator_user_name || e.moderator_user_login, modUser: { login: e.moderator_user_login, name: e.moderator_user_name, uid: e.moderator_user_id }, user: { login: e.user_login, name: e.user_name || e.user_login, uid: e.user_id || '' }, text: `verwarnte ${e.user_login || e.user_name}${e.reason ? ' (' + e.reason + ')' : ''}${rules}` });
   } else if (type === 'channel.warning.acknowledge') {
-    pushFeed(ch, 'actions', { act: 'warnack', mod: e.user_name || e.user_login, text: 'hat die Verwarnung bestätigt' });
+    pushFeed(ch, 'actions', { act: 'warnack', mod: e.user_name || e.user_login, modUser: { login: e.user_login, name: e.user_name, uid: e.user_id }, text: 'hat die Verwarnung bestätigt' });
   } else if (type === 'channel.shoutout.create') {
     const txt = `${e.moderator_user_name} hat einen Shoutout an ${e.to_broadcaster_user_name} gegeben${e.viewer_count != null ? ' (' + e.viewer_count + ' Zuschauer)' : ''}.`;
     addSystem(ch, txt, 'special shout');
@@ -1816,7 +1855,7 @@ function esEvent(type, e, ts) {
     const rw = e.reward || {};
     const txt = `${e.user_name} hat „${rw.title || 'Belohnung'}“ eingelöst (${rw.cost || 0} Punkte)${e.user_input ? ': ' + e.user_input : ''}`;
     addSystem(ch, txt, 'special reward');
-    pushFeed(ch, 'activity', { kind: 'reward', text: txt });
+    pushFeed(ch, 'activity', { kind: 'reward', text: txt, user: { login: e.user_login, name: e.user_name, uid: e.user_id } });
     const sd = sideOf(ch);
     sd.rew.unshift({ id: e.id, rewardId: rw.id, ts: Date.parse(e.redeemed_at) || Date.now(), name: e.user_name || e.user_login, title: rw.title || 'Belohnung', cost: rw.cost || 0, input: e.user_input || '', status: sideStatus(e.status) || 'UNFULFILLED' });
     if (sd.rew.length > 100) sd.rew.length = 100;
@@ -1824,7 +1863,7 @@ function esEvent(type, e, ts) {
   } else if (type === 'channel.unban_request.create') {
     const s = sideOf(ch), it = normUnban(e);
     if (!s.unban.some((x) => x.id === it.id)) s.unban.unshift(it);
-    pushFeed(ch, 'actions', { act: 'unban', mod: it.name, text: 'bittet um Entbannung: ' + (it.text || '(ohne Text)') });
+    pushFeed(ch, 'actions', { act: 'unban', mod: it.name, modUser: { login: it.login, name: it.name, uid: it.uid }, text: 'bittet um Entbannung: ' + (it.text || '(ohne Text)') });
     if (S.active === ch.name) renderSide();
   } else if (type === 'channel.unban_request.resolve') {
     const s = sideOf(ch), x = s.unban.find((r) => r.id === e.id);
@@ -1838,6 +1877,7 @@ function esEvent(type, e, ts) {
     const status = ({ ACTIVE_MONITORING: 'Beobachtet', RESTRICTED: 'Eingeschränkt', NONE: 'Entfernt' }[lvl] || lvl);
     const why = [status].concat(types, ev2 ? [ev2] : []).filter(Boolean).join(' · ');
     s.susp.unshift({ ts: Date.now(), uid: e.user_id, login: e.user_login, name: e.user_name || e.user_login, level: lvl, why, text: msg && e.message ? e.message.text : '' });
+    if (msg && e.message && e.message.message_id) susMessage(ch, e, why);
     if (s.susp.length > 100) s.susp.length = 100;
     if (S.active === ch.name) renderSide();
   } else if (type.startsWith('channel.poll.')) {
@@ -1861,7 +1901,7 @@ function esEvent(type, e, ts) {
     pushFeed(ch, 'activity', { kind: 'hype', text: 'Hype Train beendet' + (e.level ? ' bei Level ' + e.level : '') + (e.total ? ' (' + Number(e.total).toLocaleString('de-DE') + ' Punkte)' : '') });
   } else if (type === 'channel.charity_campaign.donate') {
     const am = e.amount || {}, val = (Number(am.value) || 0) / 10 ** (Number(am.decimal_places) || 0);
-    pushFeed(ch, 'activity', { kind: 'charity', text: `${e.user_name || e.user_login} spendet ${val.toLocaleString('de-DE')} ${am.currency || ''} an ${e.charity_name || 'die Spendenaktion'}` });
+    pushFeed(ch, 'activity', { kind: 'charity', user: { login: e.user_login, name: e.user_name, uid: e.user_id }, text: `${e.user_name || e.user_login} spendet ${val.toLocaleString('de-DE')} ${am.currency || ''} an ${e.charity_name || 'die Spendenaktion'}` });
   } else if (type === 'channel.goal.begin' || type === 'channel.goal.end') {
     const end = type.endsWith('.end');
     pushFeed(ch, 'activity', { kind: 'goal', text: (end ? (e.is_achieved ? 'Ziel erreicht: ' : 'Ziel beendet: ') : 'Neues Ziel: ') + (e.description || e.type || '') + (e.target_amount ? ` (${e.current_amount || 0}/${e.target_amount})` : '') });
@@ -1872,7 +1912,7 @@ function esEvent(type, e, ts) {
     ch.live = false; if (ch.info) ch.info.live = false; renderList(); if (S.active === ch.name) renderInfo();
     pushFeed(ch, 'activity', { kind: 'stream', text: 'Stream beendet' });
   } else if (type === 'channel.follow') {
-    pushFeed(ch, 'activity', { kind: 'follow', text: (e.user_name || e.user_login) + ' folgt jetzt.' });
+    pushFeed(ch, 'activity', { kind: 'follow', text: (e.user_name || e.user_login) + ' folgt jetzt.', user: { login: e.user_login, name: e.user_name, uid: e.user_id } });
   }
 }
 
@@ -1972,20 +2012,28 @@ let playerKey = '';
 function syncPlayer() {
   if (!window.api || !window.api.setPlayer) return;
   const ch = cur();
-  const pr = $('#playerSlot').getBoundingClientRect();
-  // Usercard/Menue liegen im HTML, der Player ist ein natives Fenster darueber: bei Ueberdeckung Player ausblenden
-  const covers = (id) => {
+  // Usercard/Menue liegen im HTML, der Player ist ein natives Fenster darueber:
+  // der Player wird um die Karte herum verkleinert; nur wenn kaum etwas uebrig bleibt, wird er ausgeblendet
+  const r = $('#playerSlot').getBoundingClientRect();
+  let bounds = { x: r.left, y: r.top, width: r.width, height: r.height }, covered = false;
+  for (const id of ['#usercard', '#menu']) {
     const e = $(id);
-    if (!e || e.hidden) return false;
+    if (!e || e.hidden || covered) continue;
     const c = e.getBoundingClientRect();
-    return c.width > 0 && c.left < pr.right && c.right > pr.left && c.top < pr.bottom && c.bottom > pr.top;
-  };
-  const blocked = !$('#overlay').hidden || covers('#usercard') || covers('#menu');
+    const b = bounds;
+    if (!(c.width > 0 && c.left < b.x + b.width && c.right > b.x && c.top < b.y + b.height && c.bottom > b.y)) continue;
+    const opts = [
+      { x: b.x, y: b.y, width: b.width, height: c.top - b.y },
+      { x: b.x, y: c.bottom, width: b.width, height: b.y + b.height - c.bottom },
+      { x: b.x, y: b.y, width: c.left - b.x, height: b.height },
+      { x: c.right, y: b.y, width: b.x + b.width - c.right, height: b.height }
+    ].filter((o) => o.width >= 240 && o.height >= 135).sort((p, q) => q.width * q.height - p.width * p.height);
+    if (opts.length) bounds = opts[0]; else covered = true;
+  }
+  const blocked = !$('#overlay').hidden || covered;
   const want = S.prefs.viewMode === 'player' && !!ch;
   const show = want && !blocked, hold = want && blocked;
   $('#playerHint').hidden = !!ch;
-  const r = $('#playerSlot').getBoundingClientRect();
-  const bounds = { x: r.left, y: r.top, width: r.width, height: r.height };
   const key = show ? ch.name + '|' + [bounds.x, bounds.y, bounds.width, bounds.height].map(Math.round).join(',') : hold ? 'hold' : '';
   if (key === playerKey) return;
   playerKey = key;

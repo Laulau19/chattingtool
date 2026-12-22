@@ -80,6 +80,7 @@ BetterTTV- und FrankerFaceZ-Emotes (global und pro Kanal) werden zusätzlich zu 
 - 2.2.7: Neue Option in den Einstellungen (Mod): Schaltflaechen vor jeder Nachricht (Loeschen, Timeouts 1 m bis 2 w, Bann), optional nur beim Ueberfahren und einzeln abschaltbar. /pin Text sendet die Nachricht und pinnt sie bis zum Stream-Ende (mit Dauer, z. B. /pin 5m Text, zeitlich begrenzt). Neue Berechtigung user:write:chat: einmal abmelden und neu anmelden.
 - 2.2.8: Die Mod-Schaltflaechen vor den Nachrichten sind jetzt einzeln abschaltbar (Loeschen, jeder Timeout von 1 m bis 2 w, Bann); die Option "nur beim Ueberfahren" ist entfernt.
 - 2.2.9: Die Usercard (z. B. per Rechtsklick im AutoMod) und das Nachrichten-Menue oeffnen nicht mehr hinter dem Videoplayer: Ueberdeckt eines den Player, wird das Bild kurz ausgeblendet (der Ton laeuft weiter) und kommt beim Schliessen zurueck. Der Zeitstempel vor den Nachrichten ist 20 % kleiner.
+- 2.3.0: Nachrichten verdaechtiger User erscheinen im Chat orange hinterlegt (per EventSub; fehlen sie im Chat, werden sie selbst eingefuegt). Die Usercard laesst sich per Rechtsklick in allen Mod-Docks oeffnen (AutoMod, Aktivitaet, Mod Actions: auf dem Moderator-Namen der Moderator, sonst der betroffene User). Der Player wird bei geoeffneter Usercard nur verkleinert statt schwarz. Seitenleiste: Zaehler fuer verdaechtige User als roter Punkt (pro User gezaehlt), Popup-Links von Unban-Anfragen und verdaechtigen Usern wieder mit ?id.
 
 ## Danksagung
 

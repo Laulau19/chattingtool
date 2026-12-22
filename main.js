@@ -197,8 +197,8 @@ ipcMain.on('player:set', (_e, o) => {
 // Die offiziellen Popout-Seiten von Twitch laufen in eigenen Fenstern im Programm.
 // Sie teilen sich die Twitch-Anmeldung mit dem Player.
 const SIDE_POP = {
-  unban: { title: 'Unban-Anfragen', url: (c) => `https://www.twitch.tv/popout/moderator/${c}/unban-requests` },
-  susp: { title: 'Verdächtige User', url: (c) => `https://www.twitch.tv/popout/moderator/${c}/low-trust-users` },
+  unban: { title: 'Unban-Anfragen', url: (c) => `https://www.twitch.tv/popout/moderator/${c}/unban-requests?id=11` },
+  susp: { title: 'Verdächtige User', url: (c) => `https://www.twitch.tv/popout/moderator/${c}/low-trust-users?id=10` },
   poll: { title: 'Umfragen', url: (c) => `https://www.twitch.tv/popout/${c}/poll` },
   pred: { title: 'Vorhersagen', url: (c) => `https://www.twitch.tv/popout/${c}/predictions` },
   rew: { title: 'Kanalbelohnungen', url: (c) => `https://www.twitch.tv/popout/${c}/reward-queue` }

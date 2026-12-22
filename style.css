@@ -2,7 +2,7 @@
 :root{
   --bg:#fcfcfd; --bg2:#f3f3f6; --side:#f6f6f8; --line:rgba(24,24,40,.09);
   --text:#1b1b22; --dim:#777781; --accent:#6a4cf2; --hover:rgba(24,24,40,.05); --sel:rgba(106,76,242,.12);
-  --red:#ff3b30; --yellow:#ffcc00; --green:#34c759; --purple:#9146ff; --shadow:0 10px 30px rgba(30,20,70,.16);
+  --red:#ff3b30; --orange:#ff9500; --yellow:#ffcc00; --green:#34c759; --purple:#9146ff; --shadow:0 10px 30px rgba(30,20,70,.16);
   --accent2:#edc54f; --a2t:color-mix(in srgb,var(--accent2) 58%,#000); --ic-accent:currentColor;
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --px:"Pixelify",ui-monospace,monospace;
@@ -10,11 +10,11 @@
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){--bg:#151518;--bg2:#1d1d21;--side:#19191c;--line:rgba(255,255,255,.075);--text:#e8e8ed;--dim:#868691;
-    --accent:#8e7bff;--hover:rgba(255,255,255,.05);--sel:rgba(142,123,255,.17);--red:#ff453a;--yellow:#ffd60a;--green:#30d158;--purple:#a970ff;
+    --accent:#8e7bff;--hover:rgba(255,255,255,.05);--sel:rgba(142,123,255,.17);--red:#ff453a;--orange:#ff9f0a;--yellow:#ffd60a;--green:#30d158;--purple:#a970ff;
     --shadow:0 10px 30px rgba(0,0,0,.45);--a2t:var(--accent2);color-scheme:dark}
 }
 :root[data-theme="dark"]{--bg:#151518;--bg2:#1d1d21;--side:#19191c;--line:rgba(255,255,255,.075);--text:#e8e8ed;--dim:#868691;
-  --accent:#8e7bff;--hover:rgba(255,255,255,.05);--sel:rgba(142,123,255,.17);--red:#ff453a;--yellow:#ffd60a;--green:#30d158;--purple:#a970ff;
+  --accent:#8e7bff;--hover:rgba(255,255,255,.05);--sel:rgba(142,123,255,.17);--red:#ff453a;--orange:#ff9f0a;--yellow:#ffd60a;--green:#30d158;--purple:#a970ff;
   --shadow:0 10px 30px rgba(0,0,0,.45);--a2t:var(--accent2);color-scheme:dark}
 
 *{box-sizing:border-box}
@@ -696,3 +696,7 @@ html[data-fbt604800="off"] .mbar .mb-to[data-s="604800"],
 html[data-fbt1209600="off"] .mbar .mb-to[data-s="1209600"]{display:none}
 .msg[data-prot="b"] .mbar{display:none!important}
 .msg[data-prot="m"] .mbar .mb-to,.msg[data-prot="m"] .mbar .mb-ban{display:none}
+
+/* v2.3.0: Nachrichten verdaechtiger User */
+.msg.sus{background:color-mix(in srgb,var(--orange) 22%,transparent);box-shadow:inset 3px 0 var(--orange)}
+.pdock .pi.hasuser .who{cursor:context-menu}

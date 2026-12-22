@@ -1972,7 +1972,15 @@ let playerKey = '';
 function syncPlayer() {
   if (!window.api || !window.api.setPlayer) return;
   const ch = cur();
-  const blocked = !$('#overlay').hidden;
+  const pr = $('#playerSlot').getBoundingClientRect();
+  // Usercard/Menue liegen im HTML, der Player ist ein natives Fenster darueber: bei Ueberdeckung Player ausblenden
+  const covers = (id) => {
+    const e = $(id);
+    if (!e || e.hidden) return false;
+    const c = e.getBoundingClientRect();
+    return c.width > 0 && c.left < pr.right && c.right > pr.left && c.top < pr.bottom && c.bottom > pr.top;
+  };
+  const blocked = !$('#overlay').hidden || covers('#usercard') || covers('#menu');
   const want = S.prefs.viewMode === 'player' && !!ch;
   const show = want && !blocked, hold = want && blocked;
   $('#playerHint').hidden = !!ch;
@@ -1988,6 +1996,10 @@ function initPlayer() {
   window.addEventListener('resize', syncPlayer);
   const mo = new MutationObserver(syncPlayer);
   ['#overlay'].forEach((s) => mo.observe($(s), { attributes: true, attributeFilter: ['hidden'] }));
+  for (const id of ['#usercard', '#menu']) {
+    mo.observe($(id), { attributes: true, attributeFilter: ['hidden', 'style'] });
+    new ResizeObserver(syncPlayer).observe($(id));
+  }
   const sp = $('#playerSplit');
   sp.addEventListener('dblclick', () => { S.prefs.playerChatW = 380; applyView(); savePrefs(); });
   sp.addEventListener('pointerdown', (e) => {

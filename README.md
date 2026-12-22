@@ -79,6 +79,7 @@ BetterTTV- und FrankerFaceZ-Emotes (global und pro Kanal) werden zusätzlich zu 
 - 2.2.6: Roter Live-Punkt oben links neben dem Kanalnamen in der Kanalliste (Live-Status aller Kanaele, Abfrage alle 60 Sekunden). Der Aktivitaetsfeed zeigt jetzt mehr: Piñata (sobald Twitch sie als Chat-Hinweis liefert), Watch Streaks, Bits-Abzeichen, Prime-Upgrades und Sub-Verlaengerungen, Hype Train, Spendenaktionen, Ziele, Umfragen, Vorhersagen sowie Stream-Start und -Ende. Neue Berechtigungen (Hype Train, Spenden, Ziele): einmal abmelden und neu anmelden.
 - 2.2.7: Neue Option in den Einstellungen (Mod): Schaltflaechen vor jeder Nachricht (Loeschen, Timeouts 1 m bis 2 w, Bann), optional nur beim Ueberfahren und einzeln abschaltbar. /pin Text sendet die Nachricht und pinnt sie bis zum Stream-Ende (mit Dauer, z. B. /pin 5m Text, zeitlich begrenzt). Neue Berechtigung user:write:chat: einmal abmelden und neu anmelden.
 - 2.2.8: Die Mod-Schaltflaechen vor den Nachrichten sind jetzt einzeln abschaltbar (Loeschen, jeder Timeout von 1 m bis 2 w, Bann); die Option "nur beim Ueberfahren" ist entfernt.
+- 2.2.9: Die Usercard (z. B. per Rechtsklick im AutoMod) und das Nachrichten-Menue oeffnen nicht mehr hinter dem Videoplayer: Ueberdeckt eines den Player, wird das Bild kurz ausgeblendet (der Ton laeuft weiter) und kommt beim Schliessen zurueck. Der Zeitstempel vor den Nachrichten ist 20 % kleiner.
 
 ## Danksagung
 

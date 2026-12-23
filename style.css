@@ -784,3 +784,7 @@ html[data-fbt1209600="off"] .mbar .mb-to[data-s="1209600"]{display:none}
 #usercard .uc-hist div:hover .uc-del{opacity:1}
 #usercard .uc-del:hover{color:var(--red);background:var(--hover)}
 #usercard .uc-desc[hidden]{display:none}
+
+.ucsel{display:flex;align-items:center;gap:12px}
+.ucsel span{width:80px;flex:none}
+.ucsel select{flex:1;min-width:0}

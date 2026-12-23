@@ -50,6 +50,8 @@ function normPrefs(p) {
   out.emFfz = p.emFfz !== false;
   out.accent2 = /^#[0-9a-f]{6}$/i.test(p.accent2 || '') ? p.accent2.toLowerCase() : '#edc54f';
   out.hoverReply = p.hoverReply !== false;
+  out.ucLeft = ['twitch', 'lau', 'menu', 'none'].includes(p.ucLeft) ? p.ucLeft : 'twitch';
+  out.ucRight = ['twitch', 'lau', 'menu', 'none'].includes(p.ucRight) ? p.ucRight : 'lau';
   out.frontBar = p.frontBar === true;
   for (const k of ['frontDel', 'frontBan', 'frontT60', 'frontT120', 'frontT300', 'frontT600', 'frontT3600', 'frontT28800', 'frontT86400', 'frontT604800', 'frontT1209600']) out[k] = p[k] !== false;
   for (const k of ['hoverDel', 'hoverTo', 'hoverBan']) out[k] = p[k] !== undefined ? p[k] !== false : p.hoverMod !== false;
@@ -559,8 +561,8 @@ function addMessage(ch, m) {
   name.type = 'button';
   name.dataset.raw = m.color || ''; name.dataset.login = m.login; name.dataset.uid = m.uid || '';
   clearPaint(name); applyPaint(name); queuePaint(m.uid);
-  name.addEventListener('click', (e) => openUserMenu(e, ch, m));
-  name.addEventListener('contextmenu', (e) => openUserCard(e, ch, m));
+  name.addEventListener('click', (e) => nameAction(S.prefs.ucLeft, e, ch, m));
+  name.addEventListener('contextmenu', (e) => nameAction(S.prefs.ucRight, e, ch, m));
   row.append(name);
   row.append(document.createTextNode(action ? ' ' : ': '));
   const body = el('span', 'body');
@@ -1534,7 +1536,7 @@ function pdRow(kind, it) {
   if (kind === 'automod') {
     const who = el('span', 'who', it.name + ': ');
     who.title = 'Rechtsklick: Usercard';
-    who.addEventListener('contextmenu', (e) => { const c = cur(); if (c) openUserCard(e, c, { name: it.name, login: it.login || it.name, uid: it.uid || '', color: '' }); });
+    who.addEventListener('contextmenu', (e) => { const c = cur(); if (c) nameAction(S.prefs.ucRight, e, c, { name: it.name, login: it.login || it.name, uid: it.uid || '', color: '' }); });
     row.append(who, document.createTextNode(it.text));
     row.append(el('span', 'why', it.why));
     if (it.status === 'pending') {
@@ -1558,7 +1560,7 @@ function pdRow(kind, it) {
   }
   if (kind !== 'automod') {
     // Rechtsklick: Usercard. Auf dem Moderator-Namen der Moderator, sonst der betroffene User
-    const card = (u, e) => { const c = cur(); if (c && u && u.login) openUserCard(e, c, { name: u.name || u.login, login: u.login, uid: u.uid || '', color: '' }); };
+    const card = (u, e) => { const c = cur(); if (c && u && u.login) nameAction(S.prefs.ucRight, e, c, { name: u.name || u.login, login: u.login, uid: u.uid || '', color: '' }); };
     if (it.user || it.modUser) {
       row.classList.add('hasuser');
       row.title = 'Rechtsklick: Usercard';
@@ -1611,7 +1613,6 @@ async function resolveAutomod(it, action) {
 /* ===== Seitenleiste neben AutoMod: Unban-Anfragen, Verdaechtige, Umfragen, Vorhersagen, Belohnungen ===== */
 const SIDE = {
   unban: { title: 'Unban-Anfragen', ic: 'ban' },
-  susp: { title: 'Verdächtige User', ic: 'eye' },
   pred: { title: 'Vorhersagen', ic: 'star' },
   rew: { title: 'Kanalbelohnungen', ic: 'gift' }
 };
@@ -1832,13 +1833,11 @@ function renderSide() {
   rail.replaceChildren();
   for (const k of SIDE_KEYS) {
     const b = el('button', 'rb');
-    b.type = 'button'; b.title = SIDE[k].title + (k === 'susp' ? ' (Klick: Twitch-Popup, Rechtsklick: Liste in LauChat)' : ' (Twitch-Popup)'); b.setAttribute('aria-label', SIDE[k].title);
+    b.type = 'button'; b.title = SIDE[k].title + ' (Twitch-Popup)'; b.setAttribute('aria-label', SIDE[k].title);
     b.innerHTML = pxSvg(SIDE[k].ic, 18);
     const n = sideCount(k, ch);
-    if (n) b.append(el('span', 'rn' + (k === 'unban' || k === 'rew' || k === 'susp' ? ' hot' : ''), String(Math.min(n, 99))));
-    b.addEventListener('click', (ev) => { const c = cur(); if (!c) return; if (k === 'susp' && ev.shiftKey) { toggleSus(); return; } if (window.api && window.api.openSide) window.api.openSide({ kind: k, channel: c.name }); });
-    if (k === 'susp') b.addEventListener('contextmenu', (ev) => { ev.preventDefault(); toggleSus(); });
-    if (k === 'susp' && S.susUI.open) b.classList.add('on');
+    if (n) b.append(el('span', 'rn' + (k === 'unban' || k === 'rew' ? ' hot' : ''), String(Math.min(n, 99))));
+    b.addEventListener('click', (ev) => { const c = cur(); if (!c) return; if (window.api && window.api.openSide) window.api.openSide({ kind: k, channel: c.name }); });
     rail.append(b);
   }
 }
@@ -2143,6 +2142,7 @@ function initPD() {
   }
   for (const [id, k] of [['hoverBarChk', 'hoverBar'], ['hoverReplyChk', 'hoverReply'], ['hoverDelChk', 'hoverDel'], ['hoverToChk', 'hoverTo'], ['hoverBanChk', 'hoverBan'], ['frontBarChk', 'frontBar'], ['frontDelChk', 'frontDel'], ['frontT60Chk', 'frontT60'], ['frontT120Chk', 'frontT120'], ['frontT300Chk', 'frontT300'], ['frontT600Chk', 'frontT600'], ['frontT3600Chk', 'frontT3600'], ['frontT28800Chk', 'frontT28800'], ['frontT86400Chk', 'frontT86400'], ['frontT604800Chk', 'frontT604800'], ['frontT1209600Chk', 'frontT1209600'], ['frontBanChk', 'frontBan']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); });
   for (const [id, k] of [['emBttvChk', 'emBttv'], ['emFfzChk', 'emFfz']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); rebuildAll(); });
+  for (const [id, k] of [['ucLeftSel', 'ucLeft'], ['ucRightSel', 'ucRight']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.value; changePrefs(); });
   $('#modbarChk').addEventListener('change', (e) => { S.prefs.modbar = e.target.checked; changePrefs(); });
   $('#pdReset').onclick = () => { S.prefs.pdW = { ...PD_DEF.w }; S.prefs.pdH = PD_DEF.h; changePrefs(); };
   setInterval(() => { if (pdShown() && S.prefs.pdOn.automod) renderPD('automod'); }, 15000);
@@ -2261,6 +2261,7 @@ function renderSettings() {
   document.querySelectorAll('#segView button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.viewMode));
   document.querySelectorAll('#segLook button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.prefs.look));
   $('#modbarChk').checked = S.prefs.modbar !== false;
+  $('#ucLeftSel').value = S.prefs.ucLeft; $('#ucRightSel').value = S.prefs.ucRight;
   $('#hoverBarChk').checked = S.prefs.hoverBar !== false;
   $('#emBttvChk').checked = S.prefs.emBttv !== false;
   $('#emFfzChk').checked = S.prefs.emFfz !== false;
@@ -2671,14 +2672,18 @@ function subLine(info) {
   const since = String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
   return (hit[1] === 'founder' ? 'Gründer-Abo: ' : 'Abonniert: ') + n + (n === 1 ? ' Monat' : ' Monate') + ' (seit ca. ' + since + ')';
 }
-async function openUserCard(e, ch, m) {
-  e.preventDefault(); e.stopPropagation();
-  /* Standard: offizielle Twitch-Usercard (Popup); Shift+Rechtsklick oeffnet die LauChat-Karte */
-  if (!e.shiftKey && window.api && window.api.openSide && m.login && ch.name) {
+/* Belegung der Maustasten auf einem Namen: twitch = offizielle Twitch-Usercard (Popup), lau = LauChat-Usercard, menu = kleines Menue, none = nichts */
+function nameAction(what, e, ch, m) {
+  if (what === 'twitch' && window.api && window.api.openSide && m.login && ch.name) {
+    e.preventDefault(); e.stopPropagation();
     $('#menu').hidden = true;
     window.api.openSide({ kind: 'user', channel: ch.name, user: m.login });
-    return;
-  }
+  } else if (what === 'menu') openUserMenu(e, ch, m);
+  else if (what === 'none') { e.preventDefault(); e.stopPropagation(); }
+  else openUserCard(e, ch, m);
+}
+async function openUserCard(e, ch, m) {
+  e.preventDefault(); e.stopPropagation();
   $('#menu').hidden = true;
   const card = $('#usercard');
   card.replaceChildren();

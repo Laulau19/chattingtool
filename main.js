@@ -113,6 +113,7 @@ function cleanPrefs(p) {
   if (typeof p.mentionSound === 'boolean') o.mentionSound = p.mentionSound;
   if (Number.isFinite(p.soundVolume)) o.soundVolume = Math.min(100, Math.max(0, Math.round(p.soundVolume)));
   if (typeof p.modbar === 'boolean') o.modbar = p.modbar;
+  for (const k of ['ucLeft', 'ucRight']) if (['twitch', 'lau', 'menu', 'none'].includes(p[k])) o[k] = p[k];
   for (const k of ['hoverBar', 'hoverReply', 'hoverMod', 'hoverDel', 'hoverTo', 'hoverBan', 'frontBar', 'frontDel', 'frontBan', 'frontT60', 'frontT120', 'frontT300', 'frontT600', 'frontT3600', 'frontT28800', 'frontT86400', 'frontT604800', 'frontT1209600', 'emBttv', 'emFfz']) if (typeof p[k] === 'boolean') o[k] = p[k];
   if (typeof p.accent2 === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.accent2)) o.accent2 = p.accent2.toLowerCase();
   if (typeof p.timestamps === 'boolean') o.timestamps = p.timestamps;

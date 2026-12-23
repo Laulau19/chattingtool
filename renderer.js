@@ -1832,11 +1832,12 @@ function renderSide() {
   rail.replaceChildren();
   for (const k of SIDE_KEYS) {
     const b = el('button', 'rb');
-    b.type = 'button'; b.title = SIDE[k].title + ' (Twitch-Popup)'; b.setAttribute('aria-label', SIDE[k].title);
+    b.type = 'button'; b.title = SIDE[k].title + (k === 'susp' ? ' (Klick: Twitch-Popup, Rechtsklick: Liste in LauChat)' : ' (Twitch-Popup)'); b.setAttribute('aria-label', SIDE[k].title);
     b.innerHTML = pxSvg(SIDE[k].ic, 18);
     const n = sideCount(k, ch);
     if (n) b.append(el('span', 'rn' + (k === 'unban' || k === 'rew' || k === 'susp' ? ' hot' : ''), String(Math.min(n, 99))));
-    b.addEventListener('click', () => { const c = cur(); if (!c) return; if (k === 'susp') { toggleSus(); return; } if (window.api && window.api.openSide) window.api.openSide({ kind: k, channel: c.name }); });
+    b.addEventListener('click', (ev) => { const c = cur(); if (!c) return; if (k === 'susp' && ev.shiftKey) { toggleSus(); return; } if (window.api && window.api.openSide) window.api.openSide({ kind: k, channel: c.name }); });
+    if (k === 'susp') b.addEventListener('contextmenu', (ev) => { ev.preventDefault(); toggleSus(); });
     if (k === 'susp' && S.susUI.open) b.classList.add('on');
     rail.append(b);
   }
@@ -2628,10 +2629,17 @@ async function userProfile(uid) {
   return u;
 }
 function ucHistRow(r) {
-  const d = el('div', r.classList.contains('deleted') || r.classList.contains('purged') ? 'gone' : '');
+  const gone = r.classList.contains('deleted') || r.classList.contains('purged');
+  const d = el('div', gone ? 'gone' : '');
   const body = r.querySelector('.body').cloneNode(true);
   body.querySelectorAll('a').forEach((a) => a.replaceWith(document.createTextNode(a.textContent)));
   d.append(el('span', 't', r.querySelector('.time').textContent), body);
+  const ch = cur();
+  if (!gone && ch && ch.me && ch.me.mod && r.dataset.id) {
+    const b = el('button', 'uc-del'); b.type = 'button'; b.title = 'Nachricht löschen'; b.innerHTML = pxSvg('trash', 12);
+    b.addEventListener('click', (ev) => { ev.stopPropagation(); mod.del(ch, r.dataset.id); d.classList.add('gone'); b.remove(); });
+    d.append(b);
+  }
   return d;
 }
 function addCardRow(row) {
@@ -2668,41 +2676,77 @@ async function openUserCard(e, ch, m) {
   $('#menu').hidden = true;
   const card = $('#usercard');
   card.replaceChildren();
-  const head = el('div', 'uc-head');
-  const av = el('img', 'uc-av'); av.alt = '';
-  const names = el('div', 'uc-names');
-  const nm = el('span', 'uc-name name', m.name);
-  nm.dataset.raw = m.color || ''; nm.dataset.login = m.login; nm.dataset.uid = m.uid || '';
-  clearPaint(nm); applyPaint(nm);
-  const sub = el('div', 'uc-sub', m.login.toLowerCase() === m.name.toLowerCase() ? '' : '@' + m.login);
-  names.append(nm, sub);
-  head.append(av, names);
-  card.append(head);
-  const desc = el('div', 'uc-desc'); card.append(desc);
-  const meta = el('div', 'uc-meta'), flRow = el('div'), sbRow = el('div');
-  meta.append(flRow, sbRow);
-  card.append(meta);
+  const isMod = !!ch.me.mod, isSelf = !!(S.user && m.login === S.user.login);
   const foreign = !!(m.srcRoom && m.srcRoom !== ch.id);
   let binfo = foreign ? undefined : m.badgeInfo;
   if (binfo == null && !foreign) {
     const prev = [...ch.box.querySelectorAll('.msg')].reverse().find((r) => r.dataset.login === m.login && r._d && r._d.badgeInfo != null);
     if (prev) binfo = prev._d.badgeInfo;
   }
+  const act = (fn) => () => { closeCard(); fn(); };
+  const btn = (parent, label, fn, cls, title) => { const b = el('button', cls, label); b.type = 'button'; if (title) b.title = title; b.addEventListener('click', act(fn)); parent.append(b); return b; };
+
+  /* Kopf (wie Twitch: Avatar, Name mit Abzeichen, Chips) */
+  const band = el('div', 'uc-band');
+  const av = el('img', 'uc-av'); av.alt = '';
+  const names = el('div', 'uc-names');
+  const line = el('div', 'uc-nameline');
+  const nm = el('span', 'uc-name name', m.name);
+  nm.dataset.raw = m.color || ''; nm.dataset.login = m.login; nm.dataset.uid = m.uid || '';
+  clearPaint(nm); applyPaint(nm);
+  const bw = el('span', 'badges uc-badges');
+  fillBadgeSpan(ch, bw, m.badges || '', foreign ? m.srcRoom : null, binfo);
+  line.append(nm, bw);
+  const sub = el('div', 'uc-sub', m.login.toLowerCase() === m.name.toLowerCase() ? '' : '@' + m.login);
+  const chips = el('div', 'uc-chips');
+  const chip = (t, cls) => chips.append(el('span', 'uc-chip' + (cls ? ' ' + cls : ''), t));
+  if (m.uid && ch.id && m.uid === ch.id) chip('Streamer dieses Kanals', 'a');
+  const lv = (sideOf(ch).suspLvl || {})[m.uid || m.login];
+  if (lv === 'RESTRICTED') chip('Eingeschränkt', 'warn'); else if (lv === 'ACTIVE_MONITORING') chip('Unter Beobachtung', 'warn');
+  names.append(line, sub, chips);
+  band.append(av, names);
+  const x = el('button', 'uc-x'); x.type = 'button'; x.title = 'Schließen'; x.innerHTML = pxSvg('x', 14); x.addEventListener('click', closeCard);
+  const more = el('button', 'uc-more'); more.type = 'button'; more.title = 'Mehr'; more.innerHTML = pxSvg('dots', 16);
+  const menu = el('div', 'uc-menu'); menu.hidden = true;
+  more.addEventListener('click', (ev) => { ev.stopPropagation(); menu.hidden = !menu.hidden; });
+  card.addEventListener('click', () => { menu.hidden = true; }, { once: false });
+  const mi = (label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', act(fn)); menu.append(b); };
+  mi('@ erwähnen', () => { const i = $('#input'); i.value += (i.value && !i.value.endsWith(' ') ? ' ' : '') + '@' + m.login + ' '; i.focus(); });
+  mi('Auf Twitch öffnen', () => api.openExternal('https://www.twitch.tv/' + encodeURIComponent(m.login)));
+  const canMod = isMod && m.uid && !isSelf;
+  if (canMod) {
+    menu.append(el('div', 'sep'));
+    if (lv !== 'ACTIVE_MONITORING') mi('Unter Beobachtung stellen', () => susStatus(ch, { uid: m.uid, login: m.login }, 'ACTIVE_MONITORING'));
+    if (lv !== 'RESTRICTED') mi('Einschränken', () => susStatus(ch, { uid: m.uid, login: m.login }, 'RESTRICTED'));
+    if (lv === 'RESTRICTED' || lv === 'ACTIVE_MONITORING') mi('Verdächtig-Status entfernen', () => susStatus(ch, { uid: m.uid, login: m.login }, 'NONE'));
+    menu.append(el('div', 'sep'));
+    mi('Alle Nachrichten löschen (1 Sek Timeout)', () => mod.timeout(ch, m.uid, 1, 'Nachrichten gelöscht'));
+  }
+  card.append(band, x, more, menu);
+
+  const inner = el('div', 'uc-in');
+  card.append(inner);
+  /* Kennzahlen */
+  const stats = el('div', 'uc-stats');
+  const stat = (label) => { const c = el('div', 'uc-stat'), v = el('b', null, '…'); c.append(el('span', null, label), v); stats.append(c); return v; };
+  const vCreated = stat('Konto erstellt'), vFollow = stat('Folgt seit'), vSub = stat('Abo');
+  inner.append(stats);
+  const desc = el('div', 'uc-desc'); inner.append(desc);
   const subText = subLine(binfo);
-  if (subText) sbRow.textContent = subText; else sbRow.hidden = true;
+  vSub.textContent = subText ? (subText === 'Kein Abo' ? 'Kein Abo' : subText.replace(/^(Abonniert|Gründer-Abo): /, '').replace(/ \(seit ca\. .*\)$/, '')) : '–';
+  if (subText) vSub.title = subText;
 
-  const add = (parent, label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', () => { closeCard(); fn(); }); parent.append(b); };
-  const sec = (title) => { const s = el('div', 'uc-sec'); s.append(el('h4', null, title)); card.append(s); return s; };
-
-  const links = sec('Aktionen'), lb = el('div', 'uc-btns'); links.append(lb);
-  add(lb, '@ erwähnen', () => { const i = $('#input'); i.value += (i.value && !i.value.endsWith(' ') ? ' ' : '') + '@' + m.login + ' '; i.focus(); });
-  add(lb, 'Auf Twitch öffnen', () => api.openExternal('https://www.twitch.tv/' + encodeURIComponent(m.login)));
-  if (ch.me.mod && m.uid && (!S.user || m.login !== S.user.login) && S.prefs.usercardButtons.length) {
-    const ms = sec('Moderation'), mb = el('div', 'uc-btns'); ms.append(mb);
+  const sec = (title) => { const s2 = el('div', 'uc-sec'); s2.append(el('h4', null, title)); inner.append(s2); return s2; };
+  /* Moderation: Timeouts als Schnellwahl, Bann/Entbannen als eigene Knoepfe (Liste in den Einstellungen anpassbar) */
+  if (canMod && S.prefs.usercardButtons.length) {
+    const ms = sec('Moderation');
+    const to = el('div', 'uc-btns'), other = el('div', 'uc-btns uc-big');
     for (const b of S.prefs.usercardButtons) {
-      add(mb, btnLabel(b), () => (b.type === 'timeout' ? mod.timeout(ch, m.uid, b.secs, b.reason)
-        : b.type === 'ban' ? mod.ban(ch, m.uid, b.reason) : mod.unban(ch, m.uid)), b.type === 'ban' ? 'danger' : '');
+      if (b.type === 'timeout') btn(to, btnLabel(b), () => mod.timeout(ch, m.uid, b.secs, b.reason), 'to');
+      else btn(other, btnLabel(b), () => (b.type === 'ban' ? mod.ban(ch, m.uid, b.reason) : mod.unban(ch, m.uid)), b.type === 'ban' ? 'danger' : 'ok');
     }
+    if (to.childElementCount) ms.append(to);
+    if (other.childElementCount) ms.append(other);
   }
   const rows = [...ch.box.querySelectorAll('.msg')].filter((r) => r.dataset.login === m.login).slice(-10);
   const hs = sec('Letzte Nachrichten (' + rows.length + ')'), hist = el('div', 'uc-hist'); hs.append(hist);
@@ -2718,38 +2762,37 @@ async function openUserCard(e, ch, m) {
   };
   place();
   hist.scrollTop = hist.scrollHeight;
-  if (m.uid && ch.id && m.uid === ch.id) { flRow.textContent = 'Streamer dieses Kanals'; }
+  if (m.uid && ch.id && m.uid === ch.id) vFollow.textContent = '–';
   else if (S.user && m.uid && ch.id) {
     if (S.scopes && S.scopes.length && !S.scopes.includes('moderator:read:followers')) {
-      flRow.textContent = 'Folgt seit: Berechtigung fehlt (einmal ab- und neu anmelden)';
+      vFollow.textContent = '?'; vFollow.title = 'Berechtigung fehlt (einmal ab- und neu anmelden)';
     } else {
-      flRow.textContent = 'Folgt seit: …';
       helix('GET', '/channels/followers', { broadcaster_id: ch.id, user_id: m.uid }).then((j) => {
         const f = j.data && j.data[0];
-        flRow.textContent = f ? 'Folgt seit ' + fmtSince(f.followed_at) : 'Folgt dem Kanal nicht';
+        vFollow.textContent = f ? fmtSince(f.followed_at) : 'Kein Follower';
+        if (f) vFollow.title = 'Seit ' + new Date(f.followed_at).toLocaleDateString('de-DE');
         place();
-      }).catch((e) => {
-        flRow.textContent = /scope/i.test(e.message) ? 'Folgt seit: Berechtigung fehlt (einmal ab- und neu anmelden)' : 'Folgt seit: nur für Mods sichtbar';
-        place();
+      }).catch((er) => {
+        vFollow.textContent = '?';
+        vFollow.title = /scope/i.test(er.message) ? 'Berechtigung fehlt (einmal ab- und neu anmelden)' : 'Nur für Mods sichtbar';
       });
     }
-  } else flRow.hidden = true;
+  } else vFollow.textContent = '–';
   if (S.user && m.uid) {
     try {
       const u = await userProfile(m.uid);
       if (u && !card.hidden && nm.dataset.uid === m.uid) {
         if (u.profile_image_url && u.profile_image_url.startsWith('https://static-cdn.jtvnw.net/')) av.src = u.profile_image_url;
-        const bits = [];
-        if (u.created_at) bits.push('Konto seit ' + new Date(u.created_at).toLocaleDateString('de-DE'));
-        if (u.broadcaster_type === 'partner') bits.push('Partner');
-        else if (u.broadcaster_type === 'affiliate') bits.push('Affiliate');
-        sub.textContent = [sub.textContent, bits.join(' · ')].filter(Boolean).join(' · ');
+        vCreated.textContent = u.created_at ? new Date(u.created_at).toLocaleDateString('de-DE') : '–';
+        if (u.broadcaster_type === 'partner') chip('Partner', 'a');
+        else if (u.broadcaster_type === 'affiliate') chip('Affiliate', 'a');
         desc.textContent = u.description || '';
+        desc.hidden = !u.description;
         place();
         hist.scrollTop = hist.scrollHeight;
       }
-    } catch { /* ignore */ }
-  }
+    } catch { vCreated.textContent = '–'; }
+  } else vCreated.textContent = '–';
 }
 
 /* ---------- Verlauf der letzten Stunde (recent-messages) ---------- */

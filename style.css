@@ -747,3 +747,40 @@ html[data-fbt1209600="off"] .mbar .mb-to[data-s="1209600"]{display:none}
 #susPanel .sp-act button:hover{background:var(--hover)}
 #susPanel .sp-act button.del:hover,#susPanel .sp-act button.ban:hover{color:var(--red);border-color:var(--red)}
 #pdRail .rb.on{background:color-mix(in srgb,var(--accent2) 22%,transparent);color:var(--a2t)}
+
+/* v2.4.1: Usercard im Twitch-Stil */
+#usercard{width:360px;padding:0;overflow:auto;border-radius:16px}
+#usercard .uc-band{display:flex;gap:12px;align-items:center;padding:16px 44px 12px 16px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 26%,var(--bg)),color-mix(in srgb,var(--accent2) 14%,var(--bg)) 70%,var(--bg))}
+#usercard .uc-av{width:64px;height:64px;border:2px solid var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#usercard .uc-nameline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+#usercard .uc-badges{display:inline-flex;gap:2px;vertical-align:middle}
+#usercard .uc-badges img{width:18px;height:18px}
+#usercard .uc-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+#usercard .uc-chips:empty{display:none}
+#usercard .uc-chip{padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--hover);color:var(--text)}
+#usercard .uc-chip.a{background:color-mix(in srgb,var(--accent) 24%,transparent);color:var(--accent)}
+#usercard .uc-chip.warn{background:color-mix(in srgb,var(--orange) 24%,transparent)}
+#usercard .uc-x,#usercard .uc-more{position:absolute;top:8px;width:28px;height:28px;border:0;border-radius:8px;background:none;color:var(--dim);display:grid;place-items:center;cursor:pointer}
+#usercard .uc-x{right:8px}
+#usercard .uc-more{right:38px}
+#usercard .uc-x:hover,#usercard .uc-more:hover{background:var(--hover);color:var(--text)}
+#usercard .uc-menu{position:absolute;right:10px;top:38px;z-index:2;min-width:230px;padding:5px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+#usercard .uc-menu[hidden]{display:none}
+#usercard .uc-menu button{border:0;background:none;color:var(--text);text-align:left;padding:7px 10px;border-radius:8px;font-size:13px;cursor:pointer}
+#usercard .uc-menu button:hover{background:var(--hover)}
+#usercard .uc-menu .sep{height:1px;background:var(--line);margin:4px 2px}
+#usercard .uc-in{padding:4px 16px 16px}
+#usercard .uc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+#usercard .uc-stat{padding:8px 10px;border-radius:10px;background:var(--bg2);border:1px solid var(--line);min-width:0}
+#usercard .uc-stat span{display:block;font-size:11px;color:var(--dim);margin-bottom:2px}
+#usercard .uc-stat b{display:block;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#usercard .uc-btns button.to{border-radius:99px}
+#usercard .uc-big button{flex:1;padding:6px 10px;font-weight:600}
+#usercard .uc-big button.danger{background:color-mix(in srgb,var(--red) 16%,transparent);border-color:color-mix(in srgb,var(--red) 40%,transparent);color:var(--red)}
+#usercard .uc-big button.danger:hover{background:var(--red);color:#fff}
+#usercard .uc-big{margin-top:6px}
+#usercard .uc-hist div{position:relative;padding:3px 24px 3px 0}
+#usercard .uc-del{position:absolute;right:0;top:3px;border:0;background:none;color:var(--dim);padding:2px;border-radius:6px;opacity:0;cursor:pointer}
+#usercard .uc-hist div:hover .uc-del{opacity:1}
+#usercard .uc-del:hover{color:var(--red);background:var(--hover)}
+#usercard .uc-desc[hidden]{display:none}

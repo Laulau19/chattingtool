@@ -1416,7 +1416,7 @@ function icon(name, cls) {
 }
 const ACTION_ICON = {
   ban: ['ban', 'bad'], timeout: ['clock', 'warn'], unban: ['check', 'good'], untimeout: ['check', 'good'], delete: ['trash', ''],
-  warn: ['alert', 'warn'], warnack: ['check', 'good'], vip: ['diamond', ''], unvip: ['diamond', ''], mod: ['shield', ''], unmod: ['shield', ''],
+  sus: ['eye', 'warn'], warn: ['alert', 'warn'], warnack: ['check', 'good'], vip: ['diamond', ''], unvip: ['diamond', ''], mod: ['shield', ''], unmod: ['shield', ''],
   raid: ['users', 'good'], unraid: ['users', ''], clear: ['xbox', 'bad'], approve_unban_request: ['check', 'good'], deny_unban_request: ['ban', 'bad'],
   add_blocked_term: ['shield', ''], remove_blocked_term: ['shield', ''], add_permitted_term: ['shield', ''], remove_permitted_term: ['shield', '']
 };
@@ -1554,6 +1554,7 @@ function pdRow(kind, it) {
     row.append(document.createTextNode(it.text));
   } else {
     row.append(el('span', 'who', it.mod + ' '), document.createTextNode(it.text));
+    if (it.act === 'sus') row.classList.add('a-sus');
   }
   if (kind !== 'automod') {
     // Rechtsklick: Usercard. Auf dem Moderator-Namen der Moderator, sonst der betroffene User
@@ -1878,6 +1879,9 @@ function esEvent(type, e, ts) {
     const why = [status].concat(types, ev2 ? [ev2] : []).filter(Boolean).join(' · ');
     s.susp.unshift({ ts: Date.now(), uid: e.user_id, login: e.user_login, name: e.user_name || e.user_login, level: lvl, why, text: msg && e.message ? e.message.text : '' });
     if (msg && e.message && e.message.message_id) susMessage(ch, e, why);
+    // auch in Mod Actions anzeigen (das Twitch-Popup liefert im Programm teils keine Nachrichten)
+    { const u = { login: e.user_login, name: e.user_name || e.user_login, uid: e.user_id || '' };
+      pushFeed(ch, 'actions', { act: 'sus', mod: u.name, modUser: u, user: u, text: msg ? `(${why}): „${((e.message && e.message.text) || '').slice(0, 200)}“` : 'Status geändert: ' + why }); }
     if (s.susp.length > 100) s.susp.length = 100;
     if (S.active === ch.name) renderSide();
   } else if (type.startsWith('channel.poll.')) {

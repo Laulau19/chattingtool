@@ -700,3 +700,4 @@ html[data-fbt1209600="off"] .mbar .mb-to[data-s="1209600"]{display:none}
 /* v2.3.0: Nachrichten verdaechtiger User */
 .msg.sus{background:color-mix(in srgb,var(--orange) 22%,transparent);box-shadow:inset 3px 0 var(--orange)}
 .pdock .pi.hasuser .who{cursor:context-menu}
+.pdock .pi.a-sus{background:color-mix(in srgb,var(--orange) 16%,transparent);box-shadow:inset 3px 0 var(--orange);border-radius:6px}

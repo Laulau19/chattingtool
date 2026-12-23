@@ -701,3 +701,49 @@ html[data-fbt1209600="off"] .mbar .mb-to[data-s="1209600"]{display:none}
 .msg.sus{background:color-mix(in srgb,var(--orange) 22%,transparent);box-shadow:inset 3px 0 var(--orange)}
 .pdock .pi.hasuser .who{cursor:context-menu}
 .pdock .pi.a-sus{background:color-mix(in srgb,var(--orange) 16%,transparent);box-shadow:inset 3px 0 var(--orange);border-radius:6px}
+
+/* v2.4.0: Verdaechtige Benutzeraktivitaet (Panel ueber der Chat-Spalte) */
+#susPanel{position:fixed;top:32px;right:0;bottom:0;width:var(--chatW,380px);min-width:300px;z-index:22;display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--line);box-shadow:var(--shadow)}
+#susPanel[hidden]{display:none}
+#susPanel .sp-head{flex:none;display:flex;align-items:center;gap:2px;padding:10px 10px 8px 14px}
+#susPanel .sp-head b{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#susPanel .sp-wrap{position:relative;display:inline-flex}
+#susPanel .sp-ic,#susPanel .sp-txt{border:0;background:none;color:var(--dim);border-radius:8px;height:28px;cursor:pointer;display:inline-grid;place-items:center}
+#susPanel .sp-ic{width:28px}
+#susPanel .sp-txt{padding:0 9px;font-weight:600;font-size:13px}
+#susPanel .sp-ic:hover,#susPanel .sp-txt:hover{background:var(--hover);color:var(--text)}
+#susPanel .sp-ic.on,#susPanel .sp-txt.on{color:var(--accent)}
+#susPanel .sp-pop{position:absolute;right:0;top:32px;z-index:3;min-width:210px;padding:5px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+#susPanel .sp-pop button{border:0;background:none;color:var(--text);text-align:left;padding:7px 10px;border-radius:8px;font-size:13px;cursor:pointer}
+#susPanel .sp-pop button:hover{background:var(--hover)}
+#susPanel .sp-pop button.on{color:var(--accent);font-weight:600}
+#susPanel .sp-info{margin:0 12px 6px;padding:9px 11px;border-radius:10px;background:var(--hover);color:var(--dim);font-size:12.5px;line-height:1.45}
+#susPanel .sp-tabs{flex:none;display:flex;border-bottom:1px solid var(--line);margin:0 12px}
+#susPanel .sp-tabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:2px;border:0;background:none;color:var(--dim);padding:9px 4px;font-weight:600;font-size:13px;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+#susPanel .sp-tabs button:hover{color:var(--text)}
+#susPanel .sp-tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+#susPanel .sp-tabs svg{margin-right:5px}
+#susPanel .sp-add{flex:none;display:flex;gap:6px;padding:10px 12px 0}
+#susPanel .sp-add input{flex:1;min-width:0}
+#susPanel .sp-list{flex:1;min-height:0;overflow:auto;padding:10px 12px 14px;display:flex;flex-direction:column;gap:8px}
+#susPanel .sp-empty{margin:auto;text-align:center;padding:10px 14px;color:var(--dim);font-size:13px;line-height:1.5}
+#susPanel .sp-empty svg{display:block;margin:0 auto 14px}
+#susPanel .sp-empty b{display:block;color:var(--text);font-size:14px;margin-bottom:6px}
+#susPanel .sp-empty p{margin:0}
+#susPanel .sp-item{padding:9px 11px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);box-shadow:inset 3px 0 var(--orange)}
+#susPanel .sp-item.m{box-shadow:inset 3px 0 var(--yellow)}
+#susPanel .sp-top{display:flex;align-items:center;gap:6px}
+#susPanel .sp-lv{display:inline-flex;color:var(--orange)}
+#susPanel .sp-item.m .sp-lv{color:var(--yellow)}
+#susPanel .sp-name{border:0;background:none;padding:0;color:var(--text);font-weight:700;font-size:13.5px;cursor:pointer}
+#susPanel .sp-name:hover{text-decoration:underline}
+#susPanel .sp-time{margin-left:auto;color:var(--dim);font-size:11.5px;font-variant-numeric:tabular-nums}
+#susPanel .sp-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#susPanel .sp-chip{padding:1px 8px;border-radius:99px;font-size:11.5px;background:color-mix(in srgb,var(--orange) 18%,transparent);color:var(--text)}
+#susPanel .sp-msg{margin-top:6px;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere}
+#susPanel .sp-act{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:8px}
+#susPanel .sp-act button,#susPanel .sp-act select{height:26px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:12px;padding:0 9px;cursor:pointer}
+#susPanel .sp-act select{padding:0 4px}
+#susPanel .sp-act button:hover{background:var(--hover)}
+#susPanel .sp-act button.del:hover,#susPanel .sp-act button.ban:hover{color:var(--red);border-color:var(--red)}
+#pdRail .rb.on{background:color-mix(in srgb,var(--accent2) 22%,transparent);color:var(--a2t)}

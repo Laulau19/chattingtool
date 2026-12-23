@@ -18,7 +18,7 @@ try {
 } catch { /* keine eingebaute ID */ }
 const SCOPES = [
   'chat:read', 'chat:edit',
-  'user:write:chat', 'channel:read:hype_train', 'channel:read:charity', 'channel:read:goals',
+  'user:write:chat', 'moderator:manage:suspicious_users', 'channel:read:hype_train', 'channel:read:charity', 'channel:read:goals',
   'moderator:manage:banned_users',
   'moderator:manage:chat_messages',
   'moderator:manage:chat_settings',

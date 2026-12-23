@@ -1670,11 +1670,151 @@ function susMessage(ch, e, why) {
     if (r) { r.classList.add('sus'); r.title = label; }
   }, 1500);
 }
+/* ---------- Verdaechtige Benutzeraktivitaet (Panel wie in Twitch, ueber der Chat-Spalte) ---------- */
+S.susUI = { open: false, tab: 'RESTRICTED', filter: 'all', info: false, add: false, pop: null };
+const SUS_FILTERS = [['all', 'Alle'], ['likely', 'Ban-Umgehung wahrscheinlich'], ['possible', 'Ban-Umgehung möglich'], ['shared', 'Gebannt in anderen Kanälen'], ['manual', 'Manuell markiert']];
+const susLvlOf = (ch, x) => { const m = sideOf(ch).suspLvl || {}; return m[x.uid || x.login] || x.level; };
+const susFilterOk = (x) => {
+  const f = S.susUI.filter;
+  return f === 'all' || (f === 'likely' && x.evas === 'likely') || (f === 'possible' && x.evas === 'possible')
+    || (f === 'shared' && (x.tys || []).includes('bans_in_shared_channels')) || (f === 'manual' && (x.tys || []).includes('manual'));
+};
+function susEntries(ch, tab) {
+  return sideOf(ch).susp.filter((x) => x.kind === 'msg' && (tab ? susLvlOf(ch, x) === tab : ['RESTRICTED', 'ACTIVE_MONITORING'].includes(susLvlOf(ch, x))) && susFilterOk(x));
+}
+function toggleSus(force) {
+  S.susUI.open = force != null ? force : !S.susUI.open;
+  S.susUI.pop = null;
+  const ch = cur();
+  if (S.susUI.open && ch) sideOf(ch).suspSeen = Date.now();
+  renderSus(); renderSide();
+}
+async function susStatus(ch, x, status) {
+  if (S.scopes && S.scopes.length && !S.scopes.includes('moderator:manage:suspicious_users')) { addSystem(ch, 'Dafür ist eine neue Berechtigung nötig: bitte einmal abmelden und neu anmelden.', 'err'); return; }
+  await mod.run(ch, async () => {
+    if (status === 'NONE') await helix('DELETE', '/moderation/suspicious_users', { ...base(ch), user_id: x.uid });
+    else await helix('POST', '/moderation/suspicious_users', base(ch), { user_id: x.uid, status });
+    (sideOf(ch).suspLvl || (sideOf(ch).suspLvl = {}))[x.uid || x.login] = status;
+  });
+  renderSus();
+}
+async function susAdd(ch, login, status) {
+  login = String(login || '').trim().replace(/^@/, '').toLowerCase();
+  if (!/^[a-z0-9_]{1,25}$/.test(login)) { addSystem(ch, 'Ungültiger Benutzername.', 'err'); return false; }
+  let ok = false;
+  await mod.run(ch, async () => {
+    const u = await helix('GET', '/users', { login });
+    const id = u.data && u.data[0] && u.data[0].id;
+    if (!id) throw new Error('Benutzer nicht gefunden');
+    await susStatus(ch, { uid: id, login }, status);
+    (sideOf(ch).suspLvl || (sideOf(ch).suspLvl = {}))[id] = status;
+    addSystem(ch, `${login} wird jetzt ${status === 'RESTRICTED' ? 'eingeschränkt' : 'beobachtet'}.`);
+    ok = true;
+  });
+  return ok;
+}
+function susPop(anchor, items) {
+  const pop = el('div', 'sp-pop');
+  for (const [label, fn, on] of items) {
+    const b = el('button', on ? 'on' : null, label); b.type = 'button';
+    b.addEventListener('click', (e) => { e.stopPropagation(); S.susUI.pop = null; fn(); renderSus(); });
+    pop.append(b);
+  }
+  anchor.append(pop);
+}
+function renderSus(fromSide) {
+  const box = $('#susPanel'), ch = cur();
+  const show = S.susUI.open && !!ch && pdShown();
+  box.hidden = !show;
+  if (!show) { if (S.susUI.open && !ch) S.susUI.open = false; return; }
+  const sd = sideOf(ch);
+  sd.suspSeen = Date.now();
+  const sig = JSON.stringify([ch.name, S.susUI, sd.susp.length, sd.susp[0] && sd.susp[0].ts, sd.suspLvl]);
+  if (fromSide === true && box._sig === sig) return; // nichts geaendert: Eingaben, Scrollposition und Menues behalten
+  box._sig = sig;
+  box.replaceChildren();
+  const head = el('div', 'sp-head');
+  head.append(el('b', null, 'Verdächtige Benutzeraktivität'));
+  const mk = (cls, svg, title, fn) => { const b = el('button', cls); b.type = 'button'; b.title = title; b.innerHTML = svg; b.addEventListener('click', (e) => { e.stopPropagation(); fn(e); }); return b; };
+  const bInfo = mk('sp-ic' + (S.susUI.info ? ' on' : ''), pxSvg('info', 16), 'Info', () => { S.susUI.info = !S.susUI.info; S.susUI.pop = null; renderSus(); });
+  const fWrap = el('span', 'sp-wrap');
+  const bFil = el('button', 'sp-txt' + (S.susUI.filter !== 'all' ? ' on' : ''), 'Filter'); bFil.type = 'button';
+  bFil.addEventListener('click', (e) => { e.stopPropagation(); S.susUI.pop = S.susUI.pop === 'f' ? null : 'f'; renderSus(); });
+  fWrap.append(bFil);
+  if (S.susUI.pop === 'f') susPop(fWrap, SUS_FILTERS.map(([k, l]) => [l, () => { S.susUI.filter = k; }, S.susUI.filter === k]));
+  const kWrap = el('span', 'sp-wrap');
+  const bK = mk('sp-ic', pxSvg('dots', 16), 'Mehr', () => { S.susUI.pop = S.susUI.pop === 'k' ? null : 'k'; renderSus(); });
+  kWrap.append(bK);
+  if (S.susUI.pop === 'k') susPop(kWrap, [
+    ['Nutzer manuell hinzufügen', () => { S.susUI.add = !S.susUI.add; }],
+    ['Liste leeren', () => { sd.susp = []; }],
+    ['Twitch-Popup öffnen', () => { if (window.api && window.api.openSide) window.api.openSide({ kind: 'susp', channel: ch.name }); }]
+  ]);
+  const bX = mk('sp-ic', pxSvg('x', 16), 'Schließen', () => toggleSus(false));
+  head.append(bInfo, fWrap, kWrap, bX);
+  box.append(head);
+  if (S.susUI.info) box.append(el('div', 'sp-info', 'Twitch markiert Nutzer als verdächtig, zum Beispiel bei möglicher Ban-Umgehung oder Bans in anderen Kanälen. Nachrichten eingeschränkter Nutzer sehen nur du und deine Mods. Beobachtete Nutzer schreiben normal, ihre Nachrichten werden dir hier markiert. Die Liste zeigt Nachrichten ab dem Start des Programms.'));
+  const nR = susEntries(ch, 'RESTRICTED').length, nM = susEntries(ch, 'ACTIVE_MONITORING').length;
+  const tabs = el('div', 'sp-tabs');
+  for (const [k, ic, label, n] of [['RESTRICTED', 'lock', 'Eingeschränkt', nR], ['ACTIVE_MONITORING', 'eye', 'Unter Beobachtung', nM]]) {
+    const t = el('button', S.susUI.tab === k ? 'on' : null); t.type = 'button';
+    t.innerHTML = pxSvg(ic, 14); t.append(document.createTextNode(` ${label} (${n})`));
+    t.addEventListener('click', () => { S.susUI.tab = k; S.susUI.pop = null; renderSus(); });
+    tabs.append(t);
+  }
+  box.append(tabs);
+  if (S.susUI.add) {
+    const f = el('form', 'sp-add');
+    const inp = el('input'); inp.placeholder = 'Benutzername'; inp.maxLength = 26; inp.autocomplete = 'off'; inp.spellcheck = false;
+    const sel = el('select');
+    for (const [v, l] of [['ACTIVE_MONITORING', 'Beobachten'], ['RESTRICTED', 'Einschränken']]) { const o = el('option', null, l); o.value = v; sel.append(o); }
+    const go = el('button', null, 'Hinzufügen'); go.type = 'submit';
+    f.append(inp, sel, go);
+    f.addEventListener('submit', async (e) => { e.preventDefault(); go.disabled = true; if (await susAdd(ch, inp.value, sel.value)) { S.susUI.add = false; renderSus(); } else go.disabled = false; });
+    box.append(f);
+    setTimeout(() => inp.focus(), 0);
+  }
+  const list = el('div', 'sp-list');
+  const items = susEntries(ch, S.susUI.tab);
+  if (!items.length) {
+    const em = el('div', 'sp-empty');
+    em.innerHTML = '<svg viewBox="0 0 200 72" width="200" height="72" aria-hidden="true"><rect x="2" y="12" width="196" height="48" rx="10" fill="var(--hover)"/><circle cx="34" cy="36" r="14" fill="var(--accent)" opacity=".85"/><rect x="58" y="24" width="52" height="8" rx="4" fill="var(--text)" opacity=".7"/><rect x="58" y="40" width="100" height="8" rx="4" fill="var(--line)"/><circle cx="168" cy="36" r="18" fill="none" stroke="var(--accent)" stroke-width="2"/><path d="M161 28v16M161 28h14l-3 5 3 5h-14" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/></svg>';
+    em.append(el('b', null, S.susUI.tab === 'RESTRICTED' ? 'Keine neuen Nachrichten von eingeschränkten Benutzern' : 'Keine neuen Nachrichten von beobachteten Benutzern'),
+      el('p', null, 'Hier erscheinen Nachrichten verdächtiger Nutzer, damit diese einfacher beobachtet werden können. Du kannst auch manuell Nutzer hinzufügen, die du im Auge behalten willst.'));
+    list.append(em);
+  }
+  for (const x of items) {
+    const lvl = susLvlOf(ch, x);
+    const it = el('div', 'sp-item ' + (lvl === 'RESTRICTED' ? 'r' : 'm'));
+    const top = el('div', 'sp-top');
+    const ico = el('span', 'sp-lv'); ico.innerHTML = pxSvg(lvl === 'RESTRICTED' ? 'lock' : 'eye', 14);
+    const nm = el('button', 'sp-name', x.name); nm.type = 'button'; nm.title = 'Usercard öffnen';
+    nm.addEventListener('click', (e) => openUserCard(e, ch, { name: x.name, login: x.login, uid: x.uid || '', color: '' }));
+    top.append(ico, nm, el('span', 'sp-time', fmtTime(x.ts)));
+    it.append(top);
+    if (x.chips && x.chips.length) { const cw = el('div', 'sp-chips'); for (const c of x.chips) cw.append(el('span', 'sp-chip', c)); it.append(cw); }
+    const msgEl = el('div', 'sp-msg'); msgEl.append(buildContent(ch, x.text || '', '')); it.append(msgEl);
+    const act = el('div', 'sp-act');
+    const ab = (label, title, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.title = title; b.addEventListener('click', fn); act.append(b); return b; };
+    if (lvl === 'RESTRICTED') ab('Beobachten', 'Nur beobachten statt einschränken', () => susStatus(ch, x, 'ACTIVE_MONITORING'));
+    else ab('Einschränken', 'Nutzer einschränken', () => susStatus(ch, x, 'RESTRICTED'));
+    ab('Entfernen', 'Verdächtig-Status entfernen', () => susStatus(ch, x, 'NONE'));
+    if (x.mid) ab('Löschen', 'Nachricht löschen', () => mod.del(ch, x.mid), 'del');
+    const sel = el('select', 'sp-to'); sel.title = 'Timeout-Dauer';
+    for (const [sec, l] of [[600, '10 Min'], [60, '1 Min'], [3600, '1 Std'], [86400, '1 Tag'], [604800, '1 Woche'], [1209600, '2 Wochen']]) { const o = el('option', null, l); o.value = sec; sel.append(o); }
+    act.append(sel);
+    ab('Timeout', 'Timeout mit gewählter Dauer', () => mod.timeout(ch, x.uid, Number(sel.value), 'Verdächtiger User'), 'to');
+    ab('Bann', 'Nutzer bannen', () => mod.ban(ch, x.uid, 'Verdächtiger User'), 'ban');
+    it.append(act);
+    list.append(it);
+  }
+  box.append(list);
+}
 function sideCount(key, ch) {
   const s = sideOf(ch);
   if (key === 'unban') return s.unban.filter((x) => x.status === 'pending').length;
   if (key === 'rew') return s.rew.filter((x) => x.status === 'UNFULFILLED').length;
-  if (key === 'susp') return new Set(s.susp.map((x) => x.uid || x.login)).size;
+  if (key === 'susp') return susEntries(ch).filter((x) => x.ts > (s.suspSeen || 0)).length;
   if (key === 'poll') return s.poll && s.poll.status === 'ACTIVE' ? 1 : 0;
   if (key === 'pred') return s.pred && ['ACTIVE', 'LOCKED'].includes(s.pred.status) ? 1 : 0;
   return 0;
@@ -1686,7 +1826,8 @@ function renderSide() {
   const ch = cur();
   const on = pdShown() && S.prefs.pdOn.side !== false && !!ch;
   rail.hidden = !on;
-  if (!on) return;
+  if (!on) { $('#susPanel').hidden = true; return; }
+  renderSus(true);
   for (const k of ['unban', 'pred']) sideLoad(k);
   rail.replaceChildren();
   for (const k of SIDE_KEYS) {
@@ -1695,7 +1836,8 @@ function renderSide() {
     b.innerHTML = pxSvg(SIDE[k].ic, 18);
     const n = sideCount(k, ch);
     if (n) b.append(el('span', 'rn' + (k === 'unban' || k === 'rew' || k === 'susp' ? ' hot' : ''), String(Math.min(n, 99))));
-    b.addEventListener('click', () => { const c = cur(); if (c && window.api && window.api.openSide) window.api.openSide({ kind: k, channel: c.name }); });
+    b.addEventListener('click', () => { const c = cur(); if (!c) return; if (k === 'susp') { toggleSus(); return; } if (window.api && window.api.openSide) window.api.openSide({ kind: k, channel: c.name }); });
+    if (k === 'susp' && S.susUI.open) b.classList.add('on');
     rail.append(b);
   }
 }
@@ -1873,16 +2015,21 @@ function esEvent(type, e, ts) {
   } else if (type === 'channel.suspicious_user.update' || type === 'channel.suspicious_user.message') {
     const s = sideOf(ch), msg = type.endsWith('.message');
     const lvl = sideStatus(e.low_trust_status);
-    const types = (e.types || []).map((x) => ({ manual: 'manuell markiert', ban_evader: 'Ban-Umgeher', bans_in_shared_channels: 'Bans in anderen Kanälen' }[x] || x));
+    const nShared = (e.shared_ban_channel_ids || []).length;
+    const types = (e.types || []).map((x) => x === 'bans_in_shared_channels' && nShared ? `Gebannt in ${nShared} ${nShared === 1 ? 'Kanal' : 'Kanälen'}` : ({ manual: 'manuell markiert', ban_evader: 'Ban-Umgeher', bans_in_shared_channels: 'Bans in anderen Kanälen' }[x] || x));
     const ev2 = e.ban_evasion_evaluation && e.ban_evasion_evaluation !== 'unknown' ? ({ likely: 'wahrscheinlich Ban-Umgehung', possible: 'möglicherweise Ban-Umgehung' }[e.ban_evasion_evaluation] || '') : '';
     const status = ({ ACTIVE_MONITORING: 'Beobachtet', RESTRICTED: 'Eingeschränkt', NONE: 'Entfernt' }[lvl] || lvl);
     const why = [status].concat(types, ev2 ? [ev2] : []).filter(Boolean).join(' · ');
-    s.susp.unshift({ ts: Date.now(), uid: e.user_id, login: e.user_login, name: e.user_name || e.user_login, level: lvl, why, text: msg && e.message ? e.message.text : '' });
+    (s.suspLvl || (s.suspLvl = {}))[e.user_id || e.user_login] = lvl;
+    s.susp.unshift({
+      ts: Date.now(), uid: e.user_id, login: e.user_login, name: e.user_name || e.user_login, level: lvl, why, text: msg && e.message ? e.message.text : '',
+      kind: msg ? 'msg' : 'upd', mid: msg && e.message ? e.message.message_id : '', tys: e.types || [], evas: e.ban_evasion_evaluation || '', chips: types.concat(ev2 ? [ev2] : [])
+    });
+    if (s.susp.length > 300) s.susp.length = 300;
     if (msg && e.message && e.message.message_id) susMessage(ch, e, why);
-    // auch in Mod Actions anzeigen (das Twitch-Popup liefert im Programm teils keine Nachrichten)
+    // auch in Mod Actions anzeigen
     { const u = { login: e.user_login, name: e.user_name || e.user_login, uid: e.user_id || '' };
       pushFeed(ch, 'actions', { act: 'sus', mod: u.name, modUser: u, user: u, text: msg ? `(${why}): „${((e.message && e.message.text) || '').slice(0, 200)}“` : 'Status geändert: ' + why }); }
-    if (s.susp.length > 100) s.susp.length = 100;
     if (S.active === ch.name) renderSide();
   } else if (type.startsWith('channel.poll.')) {
     const s = sideOf(ch);

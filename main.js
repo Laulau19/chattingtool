@@ -201,7 +201,8 @@ const SIDE_POP = {
   susp: { title: 'Verdächtige User', url: (c) => `https://www.twitch.tv/popout/moderator/${c}/low-trust-users?id=10` },
   poll: { title: 'Umfragen', url: (c) => `https://www.twitch.tv/popout/${c}/poll` },
   pred: { title: 'Vorhersagen', url: (c) => `https://www.twitch.tv/popout/${c}/predictions` },
-  rew: { title: 'Kanalbelohnungen', url: (c) => `https://www.twitch.tv/popout/${c}/reward-queue` }
+  rew: { title: 'Kanalbelohnungen', url: (c) => `https://www.twitch.tv/popout/${c}/reward-queue` },
+  user: { title: 'Usercard', size: [400, 640], url: (c, u) => `https://www.twitch.tv/popout/${c}/viewercard/${u}` }
 };
 const sideWins = new Map();
 ipcMain.on('side:open', (_e, o) => {
@@ -209,7 +210,9 @@ ipcMain.on('side:open', (_e, o) => {
   const def = SIDE_POP[o.kind];
   const ch = typeof o.channel === 'string' && /^[a-z0-9_]{1,25}$/i.test(o.channel) ? o.channel.toLowerCase() : null;
   if (!def || !ch) return;
-  const url = def.url(ch), title = `${def.title} – ${ch}`;
+  const usr = typeof o.user === 'string' && /^[a-z0-9_]{1,25}$/i.test(o.user) ? o.user.toLowerCase() : null;
+  if (o.kind === 'user' && !usr) return;
+  const url = def.url(ch, usr), title = `${def.title} – ${o.kind === 'user' ? usr : ch}`;
   let w = sideWins.get(o.kind);
   if (w && !w.isDestroyed()) {
     w.setTitle(title);
@@ -219,7 +222,7 @@ ipcMain.on('side:open', (_e, o) => {
     return;
   }
   w = new BrowserWindow({
-    width: 460, height: 720, minWidth: 320, minHeight: 300, parent: win, autoHideMenuBar: true,
+    width: (def.size || [460, 720])[0], height: (def.size || [460, 720])[1], minWidth: 320, minHeight: 300, parent: win, autoHideMenuBar: true,
     title, backgroundColor: '#18181b', icon: path.join(__dirname, 'icon.ico'),
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
   });

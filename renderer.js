@@ -2673,6 +2673,12 @@ function subLine(info) {
 }
 async function openUserCard(e, ch, m) {
   e.preventDefault(); e.stopPropagation();
+  /* Standard: offizielle Twitch-Usercard (Popup); Shift+Rechtsklick oeffnet die LauChat-Karte */
+  if (!e.shiftKey && window.api && window.api.openSide && m.login && ch.name) {
+    $('#menu').hidden = true;
+    window.api.openSide({ kind: 'user', channel: ch.name, user: m.login });
+    return;
+  }
   $('#menu').hidden = true;
   const card = $('#usercard');
   card.replaceChildren();

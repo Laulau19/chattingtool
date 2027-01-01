@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, session, ipcMain, shell, safeStorage, nativeTheme, clipboard } = require('electron');
+const { app, BrowserWindow, WebContentsView, session, ipcMain, shell, safeStorage, nativeTheme, clipboard, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -113,7 +113,12 @@ function cleanPrefs(p) {
   if (typeof p.mentionSound === 'boolean') o.mentionSound = p.mentionSound;
   if (Number.isFinite(p.soundVolume)) o.soundVolume = Math.min(100, Math.max(0, Math.round(p.soundVolume)));
   if (typeof p.modbar === 'boolean') o.modbar = p.modbar;
-  for (const k of ['ucLeft', 'ucRight']) if (['twitch', 'lau', 'menu', 'none'].includes(p[k])) o[k] = p[k];
+  for (const k of ['ucLeft', 'ucRight']) if (['twitch', 'quick', 'none'].includes(p[k])) o[k] = p[k];
+  if (Number.isFinite(p.ucV)) o.ucV = Math.min(99, Math.max(0, Math.round(p.ucV)));
+  if (Array.isArray(p.quickMsgs)) {
+    o.quickMsgs = p.quickMsgs.filter((q) => q && typeof q === 'object' && typeof q.text === 'string' && q.text.trim()).slice(0, 30)
+      .map((q) => ({ label: String(q.label || '').trim().slice(0, 30), text: q.text.trim().slice(0, 450) }));
+  }
   for (const k of ['hoverBar', 'hoverReply', 'hoverMod', 'hoverDel', 'hoverTo', 'hoverBan', 'frontBar', 'frontDel', 'frontBan', 'frontT60', 'frontT120', 'frontT300', 'frontT600', 'frontT3600', 'frontT28800', 'frontT86400', 'frontT604800', 'frontT1209600', 'emBttv', 'emFfz']) if (typeof p[k] === 'boolean') o[k] = p[k];
   if (typeof p.accent2 === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.accent2)) o.accent2 = p.accent2.toLowerCase();
   if (typeof p.timestamps === 'boolean') o.timestamps = p.timestamps;
@@ -199,7 +204,6 @@ ipcMain.on('player:set', (_e, o) => {
 // Sie teilen sich die Twitch-Anmeldung mit dem Player.
 const SIDE_POP = {
   unban: { title: 'Unban-Anfragen', url: (c) => `https://www.twitch.tv/popout/moderator/${c}/unban-requests?id=11` },
-  susp: { title: 'Verdächtige User', url: (c) => `https://www.twitch.tv/popout/moderator/${c}/low-trust-users?id=10` },
   poll: { title: 'Umfragen', url: (c) => `https://www.twitch.tv/popout/${c}/poll` },
   pred: { title: 'Vorhersagen', url: (c) => `https://www.twitch.tv/popout/${c}/predictions` },
   rew: { title: 'Kanalbelohnungen', url: (c) => `https://www.twitch.tv/popout/${c}/reward-queue` },
@@ -331,6 +335,33 @@ ipcMain.handle('auth:login', (_e, clientId) => new Promise((resolve) => {
   w.loadURL(url);
 }));
 
+ipcMain.handle('player:snap', async () => {
+  try {
+    if (!playerView || !playerChannel) return null;
+    const img = await playerView.webContents.capturePage();
+    if (!img || img.isEmpty()) return null;
+    return 'data:image/jpeg;base64,' + img.toJPEG(75).toString('base64');
+  } catch { return null; }
+});
+ipcMain.handle('prefs:export', async (_e, prefs) => {
+  if (!win || !prefs || typeof prefs !== 'object') return { error: 'Nichts zu exportieren.' };
+  const r = await dialog.showSaveDialog(win, { title: 'Einstellungen exportieren', defaultPath: 'LauChat-Einstellungen.json', filters: [{ name: 'JSON', extensions: ['json'] }] });
+  if (r.canceled || !r.filePath) return { canceled: true };
+  try { fs.writeFileSync(r.filePath, JSON.stringify({ app: 'LauChat', version: app.getVersion(), prefs }, null, 2), 'utf8'); return { ok: true, path: r.filePath }; }
+  catch (e) { return { error: 'Speichern fehlgeschlagen: ' + e.message }; }
+});
+ipcMain.handle('prefs:import', async () => {
+  if (!win) return { error: 'Kein Fenster.' };
+  const r = await dialog.showOpenDialog(win, { title: 'Einstellungen importieren', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+  if (r.canceled || !r.filePaths[0]) return { canceled: true };
+  try {
+    const st = fs.statSync(r.filePaths[0]);
+    if (st.size > 1024 * 1024) return { error: 'Die Datei ist zu groß.' };
+    const j = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
+    if (!j || j.app !== 'LauChat' || !j.prefs || typeof j.prefs !== 'object') return { error: 'Das ist keine LauChat-Einstellungsdatei.' };
+    return { prefs: cleanPrefs(j.prefs) };
+  } catch (e) { return { error: 'Datei konnte nicht gelesen werden: ' + e.message }; }
+});
 ipcMain.handle('clipboard:write', (_e, t) => { clipboard.writeText(String(t).slice(0, 20000)); });
 ipcMain.handle('open:external', (_e, url) => openExternal(String(url)));
 ipcMain.handle('win:is-max', (e) => { const w = BrowserWindow.fromWebContents(e.sender); return w ? w.isMaximized() : false; });

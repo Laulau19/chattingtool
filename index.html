@@ -124,8 +124,8 @@
     </section>
     <section data-tab="mod">
       <label>Klick auf einen Benutzernamen</label>
-      <label class="check sp ucsel"><span>Linksklick</span><select id="ucLeftSel" aria-label="Linksklick auf Namen"><option value="twitch">Twitch-Usercard (Popup)</option><option value="lau">LauChat-Usercard</option><option value="menu">Kleines Menü</option><option value="none">Nichts</option></select></label>
-      <label class="check sp ucsel"><span>Rechtsklick</span><select id="ucRightSel" aria-label="Rechtsklick auf Namen"><option value="twitch">Twitch-Usercard (Popup)</option><option value="lau">LauChat-Usercard</option><option value="menu">Kleines Menü</option><option value="none">Nichts</option></select></label>
+      <label class="check sp ucsel"><span>Linksklick</span><select id="ucLeftSel" aria-label="Linksklick auf Namen"><option value="twitch">Twitch-Usercard (Popup)</option><option value="quick">Schnellmenü (Timeouts und Nachrichten)</option><option value="none">Nichts</option></select></label>
+      <label class="check sp ucsel"><span>Rechtsklick</span><select id="ucRightSel" aria-label="Rechtsklick auf Namen"><option value="twitch">Twitch-Usercard (Popup)</option><option value="quick">Schnellmenü (Timeouts und Nachrichten)</option><option value="none">Nichts</option></select></label>
     </section>
     <section data-tab="mod">
       <label>Mod-Leiste</label>
@@ -208,7 +208,7 @@
     </section>
     <section data-tab="mod">
       <label>Usercard-Buttons</label>
-      <p>Eigene Schnellaktionen für die Usercard (Rechtsklick auf einen Namen). Sie erscheinen nur, wenn du im Kanal Mod bist.</p>
+      <p>Timeouts, Banns und Entbannen mit Grund. Sie erscheinen im Schnellmenü (Rechtsklick auf einen Namen), aber nur, wenn du im Kanal Mod bist.</p>
       <div id="ucBtnList"></div>
       <select id="ucType" aria-label="Art der Aktion">
         <option value="timeout">Timeout</option>
@@ -221,6 +221,16 @@
       <div id="ucErr" hidden></div>
       <button type="button" id="ucAdd" class="plain">Hinzufügen</button>
       <button type="button" id="ucReset" class="plain">Standard wiederherstellen</button>
+    </section>
+    <section data-tab="mod">
+      <label>Vorgefertigte Nachrichten</label>
+      <p>Erscheinen im Schnellmenü (Rechtsklick auf einen Namen) und werden direkt in den Chat gesendet. <code>{user}</code> wird durch den Namen ersetzt, z. B. <code>@{user} bitte kein Spam.</code> Auch Befehle wie <code>/timeout {user} 10m Spam</code> sind möglich.</p>
+      <div id="qmList"></div>
+      <input id="qmLabel" placeholder="Beschriftung (optional)" maxlength="30">
+      <input id="qmText" placeholder="Nachricht, z. B. @{user} bitte kein Spam." maxlength="450" spellcheck="true">
+      <div id="qmErr" hidden></div>
+      <button type="button" id="qmAdd" class="plain">Hinzufügen</button>
+      <button type="button" id="qmReset" class="plain">Standard wiederherstellen</button>
     </section>
     <section data-tab="chat">
       <label>Sound bei Erwähnung</label>
@@ -242,6 +252,13 @@
       <button type="button" id="dockReset" class="plain">Layout zurücksetzen</button>
     </section>
     <section data-tab="acct">
+      <label>Einstellungen sichern</label>
+      <p>Speichert alle Einstellungen dieses Kontos in einer Datei oder lädt sie wieder. Die Datei enthält keine Anmeldedaten.</p>
+      <button type="button" id="prefExport" class="plain">Einstellungen exportieren</button>
+      <button type="button" id="prefImport" class="plain">Einstellungen importieren</button>
+      <div id="prefMsg" hidden></div>
+    </section>
+    <section data-tab="acct">
       <label>Version <output id="verOut"></output></label>
       <p id="updText"></p>
       <button type="button" id="updCheck" class="plain">Nach Updates suchen</button>
@@ -254,8 +271,6 @@
   </div>
 </div>
 <div id="dockPreview" hidden></div>
-<div id="usercard" hidden></div>
-<aside id="susPanel" hidden aria-label="Verdächtige Benutzeraktivität"></aside>
 <div id="emotePop" hidden><div class="ep-img"><img alt=""></div><div class="ep-name"></div><div class="ep-src"></div></div>
 <div id="menu" hidden></div>
 <script src="icons.js"></script>

@@ -166,24 +166,6 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 body.dragging *{-webkit-app-region:no-drag!important}
 
 /* User card */
-#usercard{position:fixed;z-index:35;width:330px;max-height:80vh;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:14px}
-.uc-head{display:flex;gap:12px;align-items:center}
-.uc-av{width:56px;height:56px;border-radius:50%;background:var(--bg2);flex:none;object-fit:cover}
-.uc-names{min-width:0}
-.uc-name{font-size:1.2em;font-weight:700;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.uc-name:hover{text-decoration:none}
-.uc-sub{color:var(--dim);font-size:12.5px}
-.uc-desc{margin:10px 0 2px;font-size:13px;color:var(--text);overflow-wrap:anywhere}
-.uc-sec{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
-.uc-sec h4{margin:0 0 6px;font-size:11.5px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
-.uc-btns{display:flex;flex-wrap:wrap;gap:6px}
-.uc-btns button{border:1px solid var(--line);background:var(--bg2);border-radius:7px;padding:3px 10px;font-size:12.5px}
-.uc-btns button:hover{background:var(--accent);border-color:var(--accent);color:#fff}
-.uc-btns button.danger:hover{background:var(--red);border-color:var(--red)}
-.uc-hist{max-height:170px;overflow:auto;font-size:12.5px}
-.uc-hist div{padding:2px 0;overflow-wrap:anywhere}
-.uc-hist .t{color:var(--dim);margin-right:6px;font-variant-numeric:tabular-nums}
-.uc-hist .gone{opacity:.45;text-decoration:line-through}
 .card label.check{font-weight:400;justify-content:flex-start;align-items:center;gap:8px}
 
 /* Window controls (Windows style) */
@@ -311,7 +293,7 @@ body.dragging *{-webkit-app-region:no-drag!important}
 .ucItem button:hover{background:var(--hover);color:var(--text)}
 .ucItem button.del:hover{color:var(--red)}
 .ucItem button:disabled{opacity:.3;pointer-events:none}
-#ucErr{color:var(--red);font-size:12.5px;margin:6px 0 0}
+#ucErr,#qmErr{color:var(--red);font-size:12.5px;margin:6px 0 0}
 
 /* Nachrichtenfeld: 20 % niedriger, 40 % so breit */
 #composer{--ih:calc(var(--fs,14px) * 1.85)}
@@ -321,7 +303,6 @@ body.dragging *{-webkit-app-region:no-drag!important}
 .msg.hist{opacity:.82}
 
 :root[data-timestamps="0"] .msg .time{display:none}
-.uc-hist .emote{height:1.5em;margin:-.3em 1px}
 
 /* Shared Chat: Profilbild des Quell-Kanals */
 .srcav{width:1.35em;height:1.35em;border-radius:50%;vertical-align:-.3em;margin-right:5px;object-fit:cover;background:var(--bg2)}
@@ -354,8 +335,6 @@ body.dragging *{-webkit-app-region:no-drag!important}
 #pinbar .emote{height:1.5em;margin:-.2em 1px}
 #pinbar button{flex:none;border:0;background:none;color:var(--dim);font-size:15px;line-height:1;padding:0 4px;border-radius:5px}
 #pinbar button:hover{color:var(--red)}
-.uc-meta{margin-top:8px;font-size:12.5px;color:var(--dim)}
-.uc-meta div{padding:1px 0}
 
 /* Full-Player-Modus */
 #playerArea{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:#000}
@@ -560,7 +539,7 @@ html,body{font-feature-settings:"cv11","ss01"}
 .ghost:hover{background:var(--hover)}
 input[type=checkbox],input[type=range]{accent-color:var(--accent2)}
 .card input:not([type=range]):not([type=checkbox]){border-radius:10px}
-#menu,#usercard,#emotePop,#badgeTip{border-radius:14px}
+#menu,#emotePop,#badgeTip{border-radius:14px}
 .swatches{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
 .swatches .sw{width:28px;height:28px;border-radius:8px;border:2px solid transparent;background:var(--c);cursor:pointer;padding:0;box-shadow:0 0 0 1px var(--line) inset}
 .swatches .sw:hover{transform:translateY(-1px)}
@@ -602,7 +581,7 @@ input[type=range]:active::-webkit-slider-thumb{box-shadow:0 0 0 7px color-mix(in
 #setTabs button:active{background:color-mix(in srgb,var(--text) 10%,transparent)}
 
 /* Buttons: Normal / Hover / Gedrueckt / Deaktiviert */
-.plain,.row button,.ghost,.uc-btns button,#accBtn,#pdReset{border-radius:8px;padding:6px 14px;transition:background .14s,border-color .14s,color .14s}
+.plain,.row button,.ghost,#accBtn,#pdReset{border-radius:8px;padding:6px 14px;transition:background .14s,border-color .14s,color .14s}
 .plain:hover,.row button:hover,.ghost:hover,#accBtn:hover,#pdReset:hover{background:color-mix(in srgb,var(--text) 9%,var(--bg2));border-color:color-mix(in srgb,var(--text) 22%,transparent)}
 .plain:active,.row button:active,.ghost:active,#accBtn:active,#pdReset:active{background:color-mix(in srgb,var(--text) 16%,var(--bg2))}
 button:disabled,.plain:disabled{opacity:.4;pointer-events:none}
@@ -703,88 +682,19 @@ html[data-fbt1209600="off"] .mbar .mb-to[data-s="1209600"]{display:none}
 .pdock .pi.a-sus{background:color-mix(in srgb,var(--orange) 16%,transparent);box-shadow:inset 3px 0 var(--orange);border-radius:6px}
 
 /* v2.4.0: Verdaechtige Benutzeraktivitaet (Panel ueber der Chat-Spalte) */
-#susPanel{position:fixed;top:32px;right:0;bottom:0;width:var(--chatW,380px);min-width:300px;z-index:22;display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--line);box-shadow:var(--shadow)}
-#susPanel[hidden]{display:none}
-#susPanel .sp-head{flex:none;display:flex;align-items:center;gap:2px;padding:10px 10px 8px 14px}
-#susPanel .sp-head b{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#susPanel .sp-wrap{position:relative;display:inline-flex}
-#susPanel .sp-ic,#susPanel .sp-txt{border:0;background:none;color:var(--dim);border-radius:8px;height:28px;cursor:pointer;display:inline-grid;place-items:center}
-#susPanel .sp-ic{width:28px}
-#susPanel .sp-txt{padding:0 9px;font-weight:600;font-size:13px}
-#susPanel .sp-ic:hover,#susPanel .sp-txt:hover{background:var(--hover);color:var(--text)}
-#susPanel .sp-ic.on,#susPanel .sp-txt.on{color:var(--accent)}
-#susPanel .sp-pop{position:absolute;right:0;top:32px;z-index:3;min-width:210px;padding:5px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column}
-#susPanel .sp-pop button{border:0;background:none;color:var(--text);text-align:left;padding:7px 10px;border-radius:8px;font-size:13px;cursor:pointer}
-#susPanel .sp-pop button:hover{background:var(--hover)}
-#susPanel .sp-pop button.on{color:var(--accent);font-weight:600}
-#susPanel .sp-info{margin:0 12px 6px;padding:9px 11px;border-radius:10px;background:var(--hover);color:var(--dim);font-size:12.5px;line-height:1.45}
-#susPanel .sp-tabs{flex:none;display:flex;border-bottom:1px solid var(--line);margin:0 12px}
-#susPanel .sp-tabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:2px;border:0;background:none;color:var(--dim);padding:9px 4px;font-weight:600;font-size:13px;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
-#susPanel .sp-tabs button:hover{color:var(--text)}
-#susPanel .sp-tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
-#susPanel .sp-tabs svg{margin-right:5px}
-#susPanel .sp-add{flex:none;display:flex;gap:6px;padding:10px 12px 0}
-#susPanel .sp-add input{flex:1;min-width:0}
-#susPanel .sp-list{flex:1;min-height:0;overflow:auto;padding:10px 12px 14px;display:flex;flex-direction:column;gap:8px}
-#susPanel .sp-empty{margin:auto;text-align:center;padding:10px 14px;color:var(--dim);font-size:13px;line-height:1.5}
-#susPanel .sp-empty svg{display:block;margin:0 auto 14px}
-#susPanel .sp-empty b{display:block;color:var(--text);font-size:14px;margin-bottom:6px}
-#susPanel .sp-empty p{margin:0}
-#susPanel .sp-item{padding:9px 11px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);box-shadow:inset 3px 0 var(--orange)}
-#susPanel .sp-item.m{box-shadow:inset 3px 0 var(--yellow)}
-#susPanel .sp-top{display:flex;align-items:center;gap:6px}
-#susPanel .sp-lv{display:inline-flex;color:var(--orange)}
-#susPanel .sp-item.m .sp-lv{color:var(--yellow)}
-#susPanel .sp-name{border:0;background:none;padding:0;color:var(--text);font-weight:700;font-size:13.5px;cursor:pointer}
-#susPanel .sp-name:hover{text-decoration:underline}
-#susPanel .sp-time{margin-left:auto;color:var(--dim);font-size:11.5px;font-variant-numeric:tabular-nums}
-#susPanel .sp-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-#susPanel .sp-chip{padding:1px 8px;border-radius:99px;font-size:11.5px;background:color-mix(in srgb,var(--orange) 18%,transparent);color:var(--text)}
-#susPanel .sp-msg{margin-top:6px;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere}
-#susPanel .sp-act{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:8px}
-#susPanel .sp-act button,#susPanel .sp-act select{height:26px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:12px;padding:0 9px;cursor:pointer}
-#susPanel .sp-act select{padding:0 4px}
-#susPanel .sp-act button:hover{background:var(--hover)}
-#susPanel .sp-act button.del:hover,#susPanel .sp-act button.ban:hover{color:var(--red);border-color:var(--red)}
 #pdRail .rb.on{background:color-mix(in srgb,var(--accent2) 22%,transparent);color:var(--a2t)}
 
-/* v2.4.1: Usercard im Twitch-Stil */
-#usercard{width:360px;padding:0;overflow:auto;border-radius:16px}
-#usercard .uc-band{display:flex;gap:12px;align-items:center;padding:16px 44px 12px 16px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 26%,var(--bg)),color-mix(in srgb,var(--accent2) 14%,var(--bg)) 70%,var(--bg))}
-#usercard .uc-av{width:64px;height:64px;border:2px solid var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.25)}
-#usercard .uc-nameline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-#usercard .uc-badges{display:inline-flex;gap:2px;vertical-align:middle}
-#usercard .uc-badges img{width:18px;height:18px}
-#usercard .uc-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
-#usercard .uc-chips:empty{display:none}
-#usercard .uc-chip{padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--hover);color:var(--text)}
-#usercard .uc-chip.a{background:color-mix(in srgb,var(--accent) 24%,transparent);color:var(--accent)}
-#usercard .uc-chip.warn{background:color-mix(in srgb,var(--orange) 24%,transparent)}
-#usercard .uc-x,#usercard .uc-more{position:absolute;top:8px;width:28px;height:28px;border:0;border-radius:8px;background:none;color:var(--dim);display:grid;place-items:center;cursor:pointer}
-#usercard .uc-x{right:8px}
-#usercard .uc-more{right:38px}
-#usercard .uc-x:hover,#usercard .uc-more:hover{background:var(--hover);color:var(--text)}
-#usercard .uc-menu{position:absolute;right:10px;top:38px;z-index:2;min-width:230px;padding:5px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column}
-#usercard .uc-menu[hidden]{display:none}
-#usercard .uc-menu button{border:0;background:none;color:var(--text);text-align:left;padding:7px 10px;border-radius:8px;font-size:13px;cursor:pointer}
-#usercard .uc-menu button:hover{background:var(--hover)}
-#usercard .uc-menu .sep{height:1px;background:var(--line);margin:4px 2px}
-#usercard .uc-in{padding:4px 16px 16px}
-#usercard .uc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-#usercard .uc-stat{padding:8px 10px;border-radius:10px;background:var(--bg2);border:1px solid var(--line);min-width:0}
-#usercard .uc-stat span{display:block;font-size:11px;color:var(--dim);margin-bottom:2px}
-#usercard .uc-stat b{display:block;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#usercard .uc-btns button.to{border-radius:99px}
-#usercard .uc-big button{flex:1;padding:6px 10px;font-weight:600}
-#usercard .uc-big button.danger{background:color-mix(in srgb,var(--red) 16%,transparent);border-color:color-mix(in srgb,var(--red) 40%,transparent);color:var(--red)}
-#usercard .uc-big button.danger:hover{background:var(--red);color:#fff}
-#usercard .uc-big{margin-top:6px}
-#usercard .uc-hist div{position:relative;padding:3px 24px 3px 0}
-#usercard .uc-del{position:absolute;right:0;top:3px;border:0;background:none;color:var(--dim);padding:2px;border-radius:6px;opacity:0;cursor:pointer}
-#usercard .uc-hist div:hover .uc-del{opacity:1}
-#usercard .uc-del:hover{color:var(--red);background:var(--hover)}
-#usercard .uc-desc[hidden]{display:none}
 
 .ucsel{display:flex;align-items:center;gap:12px}
 .ucsel span{width:80px;flex:none}
 .ucsel select{flex:1;min-width:0}
+
+#qmList .ucItem{align-items:center}
+#prefMsg{margin:6px 0;font-size:12.5px;color:var(--dim);word-break:break-all}
+#prefMsg.bad{color:var(--red)}
+#menu .sec{padding:4px 12px 2px;font-size:11px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+#menu button{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+#menu button .d{font-size:11px;color:var(--dim);font-weight:400;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hasuser .who{cursor:pointer}
+
+.playerSnap{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;background:#000;pointer-events:none;z-index:0}

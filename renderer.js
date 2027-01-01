@@ -18,6 +18,11 @@ const defDocks = () => ({
 const DOCK_LIM = { channels: { w: [110, 420], h: [34, 160] }, account: { w: [90, 320], h: [30, 80] } };
 const clampN = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const EDGES = ['left', 'right', 'top', 'bottom'];
+const defQuickMsgs = () => [
+  { label: 'Regeln beachten', text: '@{user} bitte beachte die Chatregeln.' },
+  { label: 'Kein Spam', text: '@{user} bitte kein Spam im Chat.' },
+  { label: 'Willkommen', text: 'Willkommen im Chat, {user}!' }
+];
 function normPrefs(p) {
   p = p || {};
   const out = { ...DEF_PREFS, aliases: [], ...p };
@@ -50,8 +55,11 @@ function normPrefs(p) {
   out.emFfz = p.emFfz !== false;
   out.accent2 = /^#[0-9a-f]{6}$/i.test(p.accent2 || '') ? p.accent2.toLowerCase() : '#edc54f';
   out.hoverReply = p.hoverReply !== false;
-  out.ucLeft = ['twitch', 'lau', 'menu', 'none'].includes(p.ucLeft) ? p.ucLeft : 'twitch';
-  out.ucRight = ['twitch', 'lau', 'menu', 'none'].includes(p.ucRight) ? p.ucRight : 'lau';
+  const ucOk = (v, d) => (v === 'menu' || v === 'lau' ? 'quick' : ['twitch', 'quick', 'none'].includes(v) ? v : d);
+  out.ucLeft = ucOk(p.ucLeft, 'twitch');
+  out.ucRight = ucOk(p.ucRight, 'quick');
+  out.ucV = 2;
+  out.quickMsgs = Array.isArray(p.quickMsgs) ? p.quickMsgs.filter((q) => q && typeof q.text === 'string' && q.text.trim()).map((q) => ({ label: String(q.label || ''), text: q.text })) : defQuickMsgs();
   out.frontBar = p.frontBar === true;
   for (const k of ['frontDel', 'frontBan', 'frontT60', 'frontT120', 'frontT300', 'frontT600', 'frontT3600', 'frontT28800', 'frontT86400', 'frontT604800', 'frontT1209600']) out[k] = p[k] !== false;
   for (const k of ['hoverDel', 'hoverTo', 'hoverBan']) out[k] = p[k] !== undefined ? p[k] !== false : p.hoverMod !== false;
@@ -593,7 +601,6 @@ function addMessage(ch, m) {
   if (S.prefs.mentionSound && !m.self && ((S.selfRe && S.selfRe.test(text)) || replyToMe)
       && (!document.hasFocus() || S.active !== ch.name)) playPing();
   pushRow(ch, row, true);
-  if (S.card && S.card.ch === ch.name && S.card.login === m.login && !$('#usercard').hidden) addCardRow(row);
   return row;
 }
 
@@ -647,7 +654,7 @@ const CMD_SCOPE = (() => {
   add('prediction lockprediction cancelprediction resolveprediction', 'channel:manage:predictions');
   return m;
 })();
-const HELP_TEXT = 'Befehle: /pin [id] [30s-30m] [Text] /unpin /poll [60s] Frage | A | B /endpoll /prediction [2m] Frage | A | B /lockprediction /cancelprediction /resolveprediction <nr> /ban /unban /timeout /untimeout /delete /clear /warn /mod /unmod /vip /unvip /mods /vips '
+const HELP_TEXT = 'Befehle: /user <name> (Twitch-Usercard) /pin [id] [30s-30m] [Text] /unpin /poll [60s] Frage | A | B /endpoll /prediction [2m] Frage | A | B /lockprediction /cancelprediction /resolveprediction <nr> /ban /unban /timeout /untimeout /delete /clear /warn /mod /unmod /vip /unvip /mods /vips '
   + '/announce (+blue|green|orange|purple) /shoutout /raid /unraid /marker /commercial /color /w /block /unblock '
   + '/shield /shieldoff /slow /slowoff /subscribers /subscribersoff /followers /followersoff /emoteonly /emoteonlyoff '
   + '/uniquechat /uniquechatoff /me /help';
@@ -656,6 +663,12 @@ async function runCommand(ch, text) {
   const ALIAS = { subs: 'subscribers', subsoff: 'subscribersoff', untimeout: 'unban', whisper: 'w', commands: 'help' };
   const c0 = cmd.toLowerCase(), c = ALIAS[c0] || c0;
   if (c === 'help') { addSystem(ch, HELP_TEXT); return; }
+  if (c === 'user') {
+    const l = (a[0] || '').replace(/^@/, '').toLowerCase();
+    if (!/^[a-z0-9_]{1,25}$/.test(l)) { addSystem(ch, 'Benutzername fehlt oder ist ungültig (/user <name>).', 'err'); return; }
+    api.openSide({ kind: 'user', channel: ch.name, user: l });
+    return;
+  }
   const need = CMD_SCOPE[c];
   if (need && S.scopes && S.scopes.length) {
     const miss = need.filter((x) => !S.scopes.includes(x));
@@ -1076,16 +1089,7 @@ function updateToolbar() {
 }
 
 /* ---------- User menu ---------- */
-function closeCard() {
-  const card = $('#usercard');
-  if (card.hidden) return;
-  card.hidden = true;
-  S.card = null;
-  const ch = cur();
-  if (ch) { ch.stick = true; ch.box.scrollTop = ch.box.scrollHeight; }
-  $('#jump').hidden = true;
-}
-function closeMenu() { $('#menu').hidden = true; closeCard(); }
+function closeMenu() { $('#menu').hidden = true; }
 async function getPin(ch) {
   const j = await helix('GET', '/chat/pins', base(ch));
   return (j.data && j.data[0]) || null;
@@ -1124,7 +1128,6 @@ function pinMessage(ch, id) {
 }
 function openMsgMenu(e, row, text, ch) {
   e.preventDefault(); e.stopPropagation();
-  $('#usercard').hidden = true;
   const menu = $('#menu');
   menu.replaceChildren(el('div', 'h', 'Nachricht'));
   const add = (t, f) => { const b = el('button', null, t); b.type = 'button'; b.addEventListener('click', () => { closeMenu(); f(); }); menu.append(b); };
@@ -1137,31 +1140,40 @@ function openMsgMenu(e, row, text, ch) {
   menu.style.top = Math.min(e.clientY, innerHeight - h - 8) + 'px';
 }
 function openUserMenu(e, ch, m) {
-  e.stopPropagation();
+  e.preventDefault(); e.stopPropagation();
   const menu = $('#menu');
   menu.replaceChildren(el('div', 'h', m.name));
-  const add = (t, f, danger) => {
-    const b = el('button', danger ? 'danger' : null, t); b.type = 'button';
+  const add = (t, f, cls, detail) => {
+    const b = el('button', cls || null); b.type = 'button';
+    b.append(el('span', null, t));
+    if (detail) b.append(el('small', 'd', detail));
     b.addEventListener('click', () => { closeMenu(); f(); });
     menu.append(b);
   };
+  const sec = (t) => { menu.append(document.createElement('hr')); if (t) menu.append(el('div', 'sec', t)); };
+  const isSelf = !!(S.user && m.login === S.user.login);
+  add('Twitch-Usercard', () => api.openSide({ kind: 'user', channel: ch.name, user: m.login }));
   add('@ erwähnen', () => { const i = $('#input'); i.value += (i.value && !i.value.endsWith(' ') ? ' ' : '') + '@' + m.login + ' '; i.focus(); });
-  add('Auf Twitch öffnen', () => api.openExternal('https://www.twitch.tv/' + encodeURIComponent(m.login)));
-  if (ch.me.mod && m.uid && (!S.user || m.login !== S.user.login)) {
-    menu.append(document.createElement('hr'));
-    [['1 Minute', 60], ['10 Minuten', 600], ['1 Stunde', 3600], ['1 Tag', 86400]].forEach(([t, s]) => add('Timeout: ' + t, () => mod.timeout(ch, m.uid, s)));
-    menu.append(document.createElement('hr'));
-    add('Bannen', () => mod.ban(ch, m.uid), true);
-    add('Entbannen', () => mod.unban(ch, m.uid));
-    if (m.id) add('Nachricht löschen', () => mod.del(ch, m.id));
-  } else if (ch.me.mod && m.id && S.user && m.login === S.user.login) {
-    menu.append(document.createElement('hr'));
-    add('Eigene Nachricht löschen', () => mod.del(ch, m.id));
+  if (ch.me.mod && m.uid && !isSelf && S.prefs.usercardButtons.length) {
+    sec('Moderation');
+    for (const b of S.prefs.usercardButtons) {
+      const run = b.type === 'timeout' ? () => mod.timeout(ch, m.uid, b.secs, b.reason)
+        : b.type === 'ban' ? () => mod.ban(ch, m.uid, b.reason) : () => mod.unban(ch, m.uid);
+      add(btnLabel(b), run, b.type === 'ban' ? 'danger' : null, b.reason || '');
+    }
+  }
+  if (ch.me.mod && m.id && (!isSelf || S.user)) add(isSelf ? 'Eigene Nachricht löschen' : 'Nachricht löschen', () => mod.del(ch, m.id));
+  if (S.user && S.prefs.quickMsgs.length) {
+    sec('Nachrichten senden');
+    for (const q of S.prefs.quickMsgs) {
+      const text = q.text.replace(/\{user\}/gi, m.login);
+      add(q.label || text.slice(0, 30), () => sendMsg(ch, text), null, q.label ? text.slice(0, 60) : '');
+    }
   }
   menu.hidden = false;
   const w = menu.offsetWidth, h = menu.offsetHeight;
-  menu.style.left = Math.min(e.clientX, innerWidth - w - 8) + 'px';
-  menu.style.top = Math.min(e.clientY, innerHeight - h - 8) + 'px';
+  menu.style.left = Math.max(8, Math.min(e.clientX, innerWidth - w - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(e.clientY, innerHeight - h - 8)) + 'px';
 }
 
 /* ---------- Input + autocomplete ---------- */
@@ -1235,6 +1247,9 @@ async function send() {
   inp.value = '';
   hideSuggest();
   S.sent.push(text); S.sent = S.sent.slice(-50); S.sentIdx = S.sent.length;
+  return sendMsg(ch, text);
+}
+function sendMsg(ch, text) {
   if (text[0] === '/' && !/^\/me\s/i.test(text)) return runCommand(ch, text);
   if (!S.user) return addSystem(ch, 'Zum Schreiben bitte anmelden.', 'err');
   if (!S.ws || S.ws.readyState !== 1) return addSystem(ch, 'Keine Verbindung zum Chat.', 'err');
@@ -1308,8 +1323,6 @@ function bindUI() {
   $('#loginGo').onclick = doLogin;
   $('#jump').onclick = () => { const ch = cur(); if (ch) { ch.box.scrollTop = ch.box.scrollHeight; ch.stick = true; } $('#jump').hidden = true; };
   document.addEventListener('click', closeMenu);
-  $('#usercard').addEventListener('click', (e) => e.stopPropagation());
-  $('#usercard').addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenu(); hideSuggest(); } });
 
   const toggle = (btn, fn) => $(btn).addEventListener('click', () => { const ch = cur(); if (ch) fn(ch, ch.room); });
@@ -1535,7 +1548,8 @@ function pdRow(kind, it) {
   row.append(el('span', 't', fmtTime(it.ts)));
   if (kind === 'automod') {
     const who = el('span', 'who', it.name + ': ');
-    who.title = 'Rechtsklick: Usercard';
+    who.title = 'Linksklick: Twitch-Usercard, Rechtsklick: Menü';
+    who.addEventListener('click', (e) => { const c = cur(); if (c) nameAction('twitch', e, c, { name: it.name, login: it.login || it.name, uid: it.uid || '', color: '' }); });
     who.addEventListener('contextmenu', (e) => { const c = cur(); if (c) nameAction(S.prefs.ucRight, e, c, { name: it.name, login: it.login || it.name, uid: it.uid || '', color: '' }); });
     row.append(who, document.createTextNode(it.text));
     row.append(el('span', 'why', it.why));
@@ -1560,10 +1574,14 @@ function pdRow(kind, it) {
   }
   if (kind !== 'automod') {
     // Rechtsklick: Usercard. Auf dem Moderator-Namen der Moderator, sonst der betroffene User
-    const card = (u, e) => { const c = cur(); if (c && u && u.login) nameAction(S.prefs.ucRight, e, c, { name: u.name || u.login, login: u.login, uid: u.uid || '', color: '' }); };
+    const card = (u, e, what) => { const c = cur(); if (c && u && u.login) nameAction(what || S.prefs.ucRight, e, c, { name: u.name || u.login, login: u.login, uid: u.uid || '', color: '' }); };
     if (it.user || it.modUser) {
       row.classList.add('hasuser');
-      row.title = 'Rechtsklick: Usercard';
+      row.title = 'Linksklick auf den Namen: Twitch-Usercard, Rechtsklick: Menü';
+      row.addEventListener('click', (e) => {
+        const onWho = e.target.closest && e.target.closest('.who');
+        if (onWho) card(onWho && it.modUser ? it.modUser : (it.user || it.modUser), e, 'twitch');
+      });
       row.addEventListener('contextmenu', (e) => {
         const onWho = e.target.closest && e.target.closest('.who');
         card(onWho && it.modUser ? it.modUser : (it.user || it.modUser), e);
@@ -1671,25 +1689,7 @@ function susMessage(ch, e, why) {
     if (r) { r.classList.add('sus'); r.title = label; }
   }, 1500);
 }
-/* ---------- Verdaechtige Benutzeraktivitaet (Panel wie in Twitch, ueber der Chat-Spalte) ---------- */
-S.susUI = { open: false, tab: 'RESTRICTED', filter: 'all', info: false, add: false, pop: null };
-const SUS_FILTERS = [['all', 'Alle'], ['likely', 'Ban-Umgehung wahrscheinlich'], ['possible', 'Ban-Umgehung möglich'], ['shared', 'Gebannt in anderen Kanälen'], ['manual', 'Manuell markiert']];
-const susLvlOf = (ch, x) => { const m = sideOf(ch).suspLvl || {}; return m[x.uid || x.login] || x.level; };
-const susFilterOk = (x) => {
-  const f = S.susUI.filter;
-  return f === 'all' || (f === 'likely' && x.evas === 'likely') || (f === 'possible' && x.evas === 'possible')
-    || (f === 'shared' && (x.tys || []).includes('bans_in_shared_channels')) || (f === 'manual' && (x.tys || []).includes('manual'));
-};
-function susEntries(ch, tab) {
-  return sideOf(ch).susp.filter((x) => x.kind === 'msg' && (tab ? susLvlOf(ch, x) === tab : ['RESTRICTED', 'ACTIVE_MONITORING'].includes(susLvlOf(ch, x))) && susFilterOk(x));
-}
-function toggleSus(force) {
-  S.susUI.open = force != null ? force : !S.susUI.open;
-  S.susUI.pop = null;
-  const ch = cur();
-  if (S.susUI.open && ch) sideOf(ch).suspSeen = Date.now();
-  renderSus(); renderSide();
-}
+/* ---------- Verdaechtige Benutzer: Status setzen (Usercard-Menue) ---------- */
 async function susStatus(ch, x, status) {
   if (S.scopes && S.scopes.length && !S.scopes.includes('moderator:manage:suspicious_users')) { addSystem(ch, 'Dafür ist eine neue Berechtigung nötig: bitte einmal abmelden und neu anmelden.', 'err'); return; }
   await mod.run(ch, async () => {
@@ -1697,125 +1697,11 @@ async function susStatus(ch, x, status) {
     else await helix('POST', '/moderation/suspicious_users', base(ch), { user_id: x.uid, status });
     (sideOf(ch).suspLvl || (sideOf(ch).suspLvl = {}))[x.uid || x.login] = status;
   });
-  renderSus();
-}
-async function susAdd(ch, login, status) {
-  login = String(login || '').trim().replace(/^@/, '').toLowerCase();
-  if (!/^[a-z0-9_]{1,25}$/.test(login)) { addSystem(ch, 'Ungültiger Benutzername.', 'err'); return false; }
-  let ok = false;
-  await mod.run(ch, async () => {
-    const u = await helix('GET', '/users', { login });
-    const id = u.data && u.data[0] && u.data[0].id;
-    if (!id) throw new Error('Benutzer nicht gefunden');
-    await susStatus(ch, { uid: id, login }, status);
-    (sideOf(ch).suspLvl || (sideOf(ch).suspLvl = {}))[id] = status;
-    addSystem(ch, `${login} wird jetzt ${status === 'RESTRICTED' ? 'eingeschränkt' : 'beobachtet'}.`);
-    ok = true;
-  });
-  return ok;
-}
-function susPop(anchor, items) {
-  const pop = el('div', 'sp-pop');
-  for (const [label, fn, on] of items) {
-    const b = el('button', on ? 'on' : null, label); b.type = 'button';
-    b.addEventListener('click', (e) => { e.stopPropagation(); S.susUI.pop = null; fn(); renderSus(); });
-    pop.append(b);
-  }
-  anchor.append(pop);
-}
-function renderSus(fromSide) {
-  const box = $('#susPanel'), ch = cur();
-  const show = S.susUI.open && !!ch && pdShown();
-  box.hidden = !show;
-  if (!show) { if (S.susUI.open && !ch) S.susUI.open = false; return; }
-  const sd = sideOf(ch);
-  sd.suspSeen = Date.now();
-  const sig = JSON.stringify([ch.name, S.susUI, sd.susp.length, sd.susp[0] && sd.susp[0].ts, sd.suspLvl]);
-  if (fromSide === true && box._sig === sig) return; // nichts geaendert: Eingaben, Scrollposition und Menues behalten
-  box._sig = sig;
-  box.replaceChildren();
-  const head = el('div', 'sp-head');
-  head.append(el('b', null, 'Verdächtige Benutzeraktivität'));
-  const mk = (cls, svg, title, fn) => { const b = el('button', cls); b.type = 'button'; b.title = title; b.innerHTML = svg; b.addEventListener('click', (e) => { e.stopPropagation(); fn(e); }); return b; };
-  const bInfo = mk('sp-ic' + (S.susUI.info ? ' on' : ''), pxSvg('info', 16), 'Info', () => { S.susUI.info = !S.susUI.info; S.susUI.pop = null; renderSus(); });
-  const fWrap = el('span', 'sp-wrap');
-  const bFil = el('button', 'sp-txt' + (S.susUI.filter !== 'all' ? ' on' : ''), 'Filter'); bFil.type = 'button';
-  bFil.addEventListener('click', (e) => { e.stopPropagation(); S.susUI.pop = S.susUI.pop === 'f' ? null : 'f'; renderSus(); });
-  fWrap.append(bFil);
-  if (S.susUI.pop === 'f') susPop(fWrap, SUS_FILTERS.map(([k, l]) => [l, () => { S.susUI.filter = k; }, S.susUI.filter === k]));
-  const kWrap = el('span', 'sp-wrap');
-  const bK = mk('sp-ic', pxSvg('dots', 16), 'Mehr', () => { S.susUI.pop = S.susUI.pop === 'k' ? null : 'k'; renderSus(); });
-  kWrap.append(bK);
-  if (S.susUI.pop === 'k') susPop(kWrap, [
-    ['Nutzer manuell hinzufügen', () => { S.susUI.add = !S.susUI.add; }],
-    ['Liste leeren', () => { sd.susp = []; }],
-    ['Twitch-Popup öffnen', () => { if (window.api && window.api.openSide) window.api.openSide({ kind: 'susp', channel: ch.name }); }]
-  ]);
-  const bX = mk('sp-ic', pxSvg('x', 16), 'Schließen', () => toggleSus(false));
-  head.append(bInfo, fWrap, kWrap, bX);
-  box.append(head);
-  if (S.susUI.info) box.append(el('div', 'sp-info', 'Twitch markiert Nutzer als verdächtig, zum Beispiel bei möglicher Ban-Umgehung oder Bans in anderen Kanälen. Nachrichten eingeschränkter Nutzer sehen nur du und deine Mods. Beobachtete Nutzer schreiben normal, ihre Nachrichten werden dir hier markiert. Die Liste zeigt Nachrichten ab dem Start des Programms.'));
-  const nR = susEntries(ch, 'RESTRICTED').length, nM = susEntries(ch, 'ACTIVE_MONITORING').length;
-  const tabs = el('div', 'sp-tabs');
-  for (const [k, ic, label, n] of [['RESTRICTED', 'lock', 'Eingeschränkt', nR], ['ACTIVE_MONITORING', 'eye', 'Unter Beobachtung', nM]]) {
-    const t = el('button', S.susUI.tab === k ? 'on' : null); t.type = 'button';
-    t.innerHTML = pxSvg(ic, 14); t.append(document.createTextNode(` ${label} (${n})`));
-    t.addEventListener('click', () => { S.susUI.tab = k; S.susUI.pop = null; renderSus(); });
-    tabs.append(t);
-  }
-  box.append(tabs);
-  if (S.susUI.add) {
-    const f = el('form', 'sp-add');
-    const inp = el('input'); inp.placeholder = 'Benutzername'; inp.maxLength = 26; inp.autocomplete = 'off'; inp.spellcheck = false;
-    const sel = el('select');
-    for (const [v, l] of [['ACTIVE_MONITORING', 'Beobachten'], ['RESTRICTED', 'Einschränken']]) { const o = el('option', null, l); o.value = v; sel.append(o); }
-    const go = el('button', null, 'Hinzufügen'); go.type = 'submit';
-    f.append(inp, sel, go);
-    f.addEventListener('submit', async (e) => { e.preventDefault(); go.disabled = true; if (await susAdd(ch, inp.value, sel.value)) { S.susUI.add = false; renderSus(); } else go.disabled = false; });
-    box.append(f);
-    setTimeout(() => inp.focus(), 0);
-  }
-  const list = el('div', 'sp-list');
-  const items = susEntries(ch, S.susUI.tab);
-  if (!items.length) {
-    const em = el('div', 'sp-empty');
-    em.innerHTML = '<svg viewBox="0 0 200 72" width="200" height="72" aria-hidden="true"><rect x="2" y="12" width="196" height="48" rx="10" fill="var(--hover)"/><circle cx="34" cy="36" r="14" fill="var(--accent)" opacity=".85"/><rect x="58" y="24" width="52" height="8" rx="4" fill="var(--text)" opacity=".7"/><rect x="58" y="40" width="100" height="8" rx="4" fill="var(--line)"/><circle cx="168" cy="36" r="18" fill="none" stroke="var(--accent)" stroke-width="2"/><path d="M161 28v16M161 28h14l-3 5 3 5h-14" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/></svg>';
-    em.append(el('b', null, S.susUI.tab === 'RESTRICTED' ? 'Keine neuen Nachrichten von eingeschränkten Benutzern' : 'Keine neuen Nachrichten von beobachteten Benutzern'),
-      el('p', null, 'Hier erscheinen Nachrichten verdächtiger Nutzer, damit diese einfacher beobachtet werden können. Du kannst auch manuell Nutzer hinzufügen, die du im Auge behalten willst.'));
-    list.append(em);
-  }
-  for (const x of items) {
-    const lvl = susLvlOf(ch, x);
-    const it = el('div', 'sp-item ' + (lvl === 'RESTRICTED' ? 'r' : 'm'));
-    const top = el('div', 'sp-top');
-    const ico = el('span', 'sp-lv'); ico.innerHTML = pxSvg(lvl === 'RESTRICTED' ? 'lock' : 'eye', 14);
-    const nm = el('button', 'sp-name', x.name); nm.type = 'button'; nm.title = 'Usercard öffnen';
-    nm.addEventListener('click', (e) => openUserCard(e, ch, { name: x.name, login: x.login, uid: x.uid || '', color: '' }));
-    top.append(ico, nm, el('span', 'sp-time', fmtTime(x.ts)));
-    it.append(top);
-    if (x.chips && x.chips.length) { const cw = el('div', 'sp-chips'); for (const c of x.chips) cw.append(el('span', 'sp-chip', c)); it.append(cw); }
-    const msgEl = el('div', 'sp-msg'); msgEl.append(buildContent(ch, x.text || '', '')); it.append(msgEl);
-    const act = el('div', 'sp-act');
-    const ab = (label, title, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.title = title; b.addEventListener('click', fn); act.append(b); return b; };
-    if (lvl === 'RESTRICTED') ab('Beobachten', 'Nur beobachten statt einschränken', () => susStatus(ch, x, 'ACTIVE_MONITORING'));
-    else ab('Einschränken', 'Nutzer einschränken', () => susStatus(ch, x, 'RESTRICTED'));
-    ab('Entfernen', 'Verdächtig-Status entfernen', () => susStatus(ch, x, 'NONE'));
-    if (x.mid) ab('Löschen', 'Nachricht löschen', () => mod.del(ch, x.mid), 'del');
-    const sel = el('select', 'sp-to'); sel.title = 'Timeout-Dauer';
-    for (const [sec, l] of [[600, '10 Min'], [60, '1 Min'], [3600, '1 Std'], [86400, '1 Tag'], [604800, '1 Woche'], [1209600, '2 Wochen']]) { const o = el('option', null, l); o.value = sec; sel.append(o); }
-    act.append(sel);
-    ab('Timeout', 'Timeout mit gewählter Dauer', () => mod.timeout(ch, x.uid, Number(sel.value), 'Verdächtiger User'), 'to');
-    ab('Bann', 'Nutzer bannen', () => mod.ban(ch, x.uid, 'Verdächtiger User'), 'ban');
-    it.append(act);
-    list.append(it);
-  }
-  box.append(list);
 }
 function sideCount(key, ch) {
   const s = sideOf(ch);
   if (key === 'unban') return s.unban.filter((x) => x.status === 'pending').length;
   if (key === 'rew') return s.rew.filter((x) => x.status === 'UNFULFILLED').length;
-  if (key === 'susp') return susEntries(ch).filter((x) => x.ts > (s.suspSeen || 0)).length;
   if (key === 'poll') return s.poll && s.poll.status === 'ACTIVE' ? 1 : 0;
   if (key === 'pred') return s.pred && ['ACTIVE', 'LOCKED'].includes(s.pred.status) ? 1 : 0;
   return 0;
@@ -1827,8 +1713,7 @@ function renderSide() {
   const ch = cur();
   const on = pdShown() && S.prefs.pdOn.side !== false && !!ch;
   rail.hidden = !on;
-  if (!on) { $('#susPanel').hidden = true; return; }
-  renderSus(true);
+  if (!on) return;
   for (const k of ['unban', 'pred']) sideLoad(k);
   rail.replaceChildren();
   for (const k of SIDE_KEYS) {
@@ -2161,29 +2046,87 @@ function applyView() {
   syncPlayer();
 }
 let playerKey = '';
+/* Karte/Menue ueber dem Player: vom Player wird ein Standbild gemacht und angezeigt, das native Player-Fenster
+   wird solange ausgeblendet (Ton laeuft weiter). So bleibt die Bildflaeche stehen, die Karte liegt einfach darauf.
+   Klappt das Standbild nicht (leer/schwarz), wird der Player wie frueher um die Karte herum verkleinert. */
+const snap = { active: false, pending: false, failed: false, img: null };
+function snapImg() {
+  if (!snap.img) {
+    const slot = $('#playerSlot');
+    slot.style.position = 'relative';
+    snap.img = el('img', 'playerSnap'); snap.img.alt = ''; snap.img.hidden = true;
+    slot.append(snap.img);
+  }
+  return snap.img;
+}
+function snapUsable(url) {
+  return new Promise((ok) => {
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = 16; c.height = 9;
+        const g = c.getContext('2d'); g.drawImage(im, 0, 0, 16, 9);
+        const d = g.getImageData(0, 0, 16, 9).data;
+        let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+        ok(sum > 16 * 9 * 3 * 6);
+      } catch { ok(false); }
+    };
+    im.onerror = () => ok(false);
+    im.src = url;
+  });
+}
 function syncPlayer() {
   if (!window.api || !window.api.setPlayer) return;
   const ch = cur();
-  // Usercard/Menue liegen im HTML, der Player ist ein natives Fenster darueber:
-  // der Player wird um die Karte herum verkleinert; nur wenn kaum etwas uebrig bleibt, wird er ausgeblendet
   const r = $('#playerSlot').getBoundingClientRect();
-  let bounds = { x: r.left, y: r.top, width: r.width, height: r.height }, covered = false;
-  for (const id of ['#usercard', '#menu']) {
-    const e = $(id);
-    if (!e || e.hidden || covered) continue;
-    const c = e.getBoundingClientRect();
-    const b = bounds;
-    if (!(c.width > 0 && c.left < b.x + b.width && c.right > b.x && c.top < b.y + b.height && c.bottom > b.y)) continue;
-    const opts = [
-      { x: b.x, y: b.y, width: b.width, height: c.top - b.y },
-      { x: b.x, y: c.bottom, width: b.width, height: b.y + b.height - c.bottom },
-      { x: b.x, y: b.y, width: c.left - b.x, height: b.height },
-      { x: c.right, y: b.y, width: b.x + b.width - c.right, height: b.height }
-    ].filter((o) => o.width >= 240 && o.height >= 135).sort((p, q) => q.width * q.height - p.width * p.height);
-    if (opts.length) bounds = opts[0]; else covered = true;
-  }
-  const blocked = !$('#overlay').hidden || covered;
+  let bounds = { x: r.left, y: r.top, width: r.width, height: r.height }, covered = false, overlap = false;
   const want = S.prefs.viewMode === 'player' && !!ch;
+  for (const id of ['#menu']) {
+    const e = $(id);
+    if (!e || e.hidden) continue;
+    const c = e.getBoundingClientRect();
+    const b = { x: r.left, y: r.top, width: r.width, height: r.height };
+    if (!(c.width > 0 && c.left < b.x + b.width && c.right > b.x && c.top < b.y + b.height && c.bottom > b.y)) continue;
+    overlap = true;
+  }
+  let useSnap = false;
+  if (want && overlap && window.api.playerSnap && !snap.failed) {
+    if (snap.active) useSnap = true;
+    else {
+      if (!snap.pending) {
+        snap.pending = true;
+        window.api.playerSnap().then(async (url) => {
+          const okImg = url && await snapUsable(url);
+          snap.pending = false;
+          if (okImg && document.body.contains($('#playerSlot'))) { const im = snapImg(); im.src = url; im.hidden = false; snap.active = true; }
+          else snap.failed = true;
+          syncPlayer();
+        }).catch(() => { snap.pending = false; snap.failed = true; syncPlayer(); });
+      }
+      return;
+    }
+  }
+  if (!overlap || !want) {
+    if (snap.active) { snapImg().hidden = true; snap.active = false; playerKey = ''; }
+    snap.failed = false;
+  }
+  if (overlap && !useSnap) {
+    // Rueckfall: Player um die Karte herum verkleinern; nur wenn kaum etwas uebrig bleibt, ausblenden
+    for (const id of ['#menu']) {
+      const e = $(id);
+      if (!e || e.hidden || covered) continue;
+      const c = e.getBoundingClientRect(), b = bounds;
+      if (!(c.width > 0 && c.left < b.x + b.width && c.right > b.x && c.top < b.y + b.height && c.bottom > b.y)) continue;
+      const opts = [
+        { x: b.x, y: b.y, width: b.width, height: c.top - b.y },
+        { x: b.x, y: c.bottom, width: b.width, height: b.y + b.height - c.bottom },
+        { x: b.x, y: b.y, width: c.left - b.x, height: b.height },
+        { x: c.right, y: b.y, width: b.x + b.width - c.right, height: b.height }
+      ].filter((o) => o.width >= 240 && o.height >= 135).sort((p, q) => q.width * q.height - p.width * p.height);
+      if (opts.length) bounds = opts[0]; else covered = true;
+    }
+  }
+  const blocked = !$('#overlay').hidden || covered || useSnap;
   const show = want && !blocked, hold = want && blocked;
   $('#playerHint').hidden = !!ch;
   const key = show ? ch.name + '|' + [bounds.x, bounds.y, bounds.width, bounds.height].map(Math.round).join(',') : hold ? 'hold' : '';
@@ -2196,7 +2139,7 @@ function initPlayer() {
   window.addEventListener('resize', syncPlayer);
   const mo = new MutationObserver(syncPlayer);
   ['#overlay'].forEach((s) => mo.observe($(s), { attributes: true, attributeFilter: ['hidden'] }));
-  for (const id of ['#usercard', '#menu']) {
+  for (const id of ['#menu']) {
     mo.observe($(id), { attributes: true, attributeFilter: ['hidden', 'style'] });
     new ResizeObserver(syncPlayer).observe($(id));
   }
@@ -2629,183 +2572,16 @@ async function userProfile(uid) {
   uCache.set(uid, u);
   return u;
 }
-function ucHistRow(r) {
-  const gone = r.classList.contains('deleted') || r.classList.contains('purged');
-  const d = el('div', gone ? 'gone' : '');
-  const body = r.querySelector('.body').cloneNode(true);
-  body.querySelectorAll('a').forEach((a) => a.replaceWith(document.createTextNode(a.textContent)));
-  d.append(el('span', 't', r.querySelector('.time').textContent), body);
-  const ch = cur();
-  if (!gone && ch && ch.me && ch.me.mod && r.dataset.id) {
-    const b = el('button', 'uc-del'); b.type = 'button'; b.title = 'Nachricht löschen'; b.innerHTML = pxSvg('trash', 12);
-    b.addEventListener('click', (ev) => { ev.stopPropagation(); mod.del(ch, r.dataset.id); d.classList.add('gone'); b.remove(); });
-    d.append(b);
-  }
-  return d;
-}
-function addCardRow(row) {
-  const c = S.card, hist = c.hist;
-  const stick = hist.scrollHeight - hist.scrollTop - hist.clientHeight < 24;
-  const none = hist.querySelector('.none');
-  if (none) none.remove();
-  hist.append(ucHistRow(row));
-  while (hist.childElementCount > 30) hist.firstElementChild.remove();
-  c.title.textContent = 'Letzte Nachrichten (' + hist.childElementCount + ')';
-  if (stick) hist.scrollTop = hist.scrollHeight;
-}
-function fmtSince(iso) {
-  const d = new Date(iso), now = new Date();
-  let mths = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
-  if (now.getDate() < d.getDate()) mths--;
-  const y = Math.floor(mths / 12), mo = mths % 12, parts = [];
-  if (mths < 1) { const days = Math.max(0, Math.floor((now - d) / 86400000)); parts.push(days + (days === 1 ? ' Tag' : ' Tage')); }
-  else { if (y) parts.push(y + (y === 1 ? ' Jahr' : ' Jahre')); if (mo) parts.push(mo + (mo === 1 ? ' Monat' : ' Monate')); }
-  return d.toLocaleDateString('de-DE') + ' (' + parts.join(', ') + ')';
-}
-// Twitch nennt öffentlich nur die Monate des Abos (badge-info), kein genaues Startdatum
-function subLine(info) {
-  if (info == null) return '';
-  const hit = /(?:^|,)(subscriber|founder)\/(\d+)/.exec(info);
-  if (!hit) return 'Kein Abo';
-  const n = Number(hit[2]), d = new Date();
-  d.setMonth(d.getMonth() - n);
-  const since = String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-  return (hit[1] === 'founder' ? 'Gründer-Abo: ' : 'Abonniert: ') + n + (n === 1 ? ' Monat' : ' Monate') + ' (seit ca. ' + since + ')';
-}
-/* Belegung der Maustasten auf einem Namen: twitch = offizielle Twitch-Usercard (Popup), lau = LauChat-Usercard, menu = kleines Menue, none = nichts */
+/* Belegung der Maustasten auf einem Namen: twitch = offizielle Twitch-Usercard (Popup), quick = Schnellmenue, none = nichts */
 function nameAction(what, e, ch, m) {
   if (what === 'twitch' && window.api && window.api.openSide && m.login && ch.name) {
     e.preventDefault(); e.stopPropagation();
     $('#menu').hidden = true;
     window.api.openSide({ kind: 'user', channel: ch.name, user: m.login });
-  } else if (what === 'menu') openUserMenu(e, ch, m);
+  } else if (what === 'quick' || what === 'menu') openUserMenu(e, ch, m);
   else if (what === 'none') { e.preventDefault(); e.stopPropagation(); }
-  else openUserCard(e, ch, m);
+  else openUserMenu(e, ch, m);
 }
-async function openUserCard(e, ch, m) {
-  e.preventDefault(); e.stopPropagation();
-  $('#menu').hidden = true;
-  const card = $('#usercard');
-  card.replaceChildren();
-  const isMod = !!ch.me.mod, isSelf = !!(S.user && m.login === S.user.login);
-  const foreign = !!(m.srcRoom && m.srcRoom !== ch.id);
-  let binfo = foreign ? undefined : m.badgeInfo;
-  if (binfo == null && !foreign) {
-    const prev = [...ch.box.querySelectorAll('.msg')].reverse().find((r) => r.dataset.login === m.login && r._d && r._d.badgeInfo != null);
-    if (prev) binfo = prev._d.badgeInfo;
-  }
-  const act = (fn) => () => { closeCard(); fn(); };
-  const btn = (parent, label, fn, cls, title) => { const b = el('button', cls, label); b.type = 'button'; if (title) b.title = title; b.addEventListener('click', act(fn)); parent.append(b); return b; };
-
-  /* Kopf (wie Twitch: Avatar, Name mit Abzeichen, Chips) */
-  const band = el('div', 'uc-band');
-  const av = el('img', 'uc-av'); av.alt = '';
-  const names = el('div', 'uc-names');
-  const line = el('div', 'uc-nameline');
-  const nm = el('span', 'uc-name name', m.name);
-  nm.dataset.raw = m.color || ''; nm.dataset.login = m.login; nm.dataset.uid = m.uid || '';
-  clearPaint(nm); applyPaint(nm);
-  const bw = el('span', 'badges uc-badges');
-  fillBadgeSpan(ch, bw, m.badges || '', foreign ? m.srcRoom : null, binfo);
-  line.append(nm, bw);
-  const sub = el('div', 'uc-sub', m.login.toLowerCase() === m.name.toLowerCase() ? '' : '@' + m.login);
-  const chips = el('div', 'uc-chips');
-  const chip = (t, cls) => chips.append(el('span', 'uc-chip' + (cls ? ' ' + cls : ''), t));
-  if (m.uid && ch.id && m.uid === ch.id) chip('Streamer dieses Kanals', 'a');
-  const lv = (sideOf(ch).suspLvl || {})[m.uid || m.login];
-  if (lv === 'RESTRICTED') chip('Eingeschränkt', 'warn'); else if (lv === 'ACTIVE_MONITORING') chip('Unter Beobachtung', 'warn');
-  names.append(line, sub, chips);
-  band.append(av, names);
-  const x = el('button', 'uc-x'); x.type = 'button'; x.title = 'Schließen'; x.innerHTML = pxSvg('x', 14); x.addEventListener('click', closeCard);
-  const more = el('button', 'uc-more'); more.type = 'button'; more.title = 'Mehr'; more.innerHTML = pxSvg('dots', 16);
-  const menu = el('div', 'uc-menu'); menu.hidden = true;
-  more.addEventListener('click', (ev) => { ev.stopPropagation(); menu.hidden = !menu.hidden; });
-  card.addEventListener('click', () => { menu.hidden = true; }, { once: false });
-  const mi = (label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', act(fn)); menu.append(b); };
-  mi('@ erwähnen', () => { const i = $('#input'); i.value += (i.value && !i.value.endsWith(' ') ? ' ' : '') + '@' + m.login + ' '; i.focus(); });
-  mi('Auf Twitch öffnen', () => api.openExternal('https://www.twitch.tv/' + encodeURIComponent(m.login)));
-  const canMod = isMod && m.uid && !isSelf;
-  if (canMod) {
-    menu.append(el('div', 'sep'));
-    if (lv !== 'ACTIVE_MONITORING') mi('Unter Beobachtung stellen', () => susStatus(ch, { uid: m.uid, login: m.login }, 'ACTIVE_MONITORING'));
-    if (lv !== 'RESTRICTED') mi('Einschränken', () => susStatus(ch, { uid: m.uid, login: m.login }, 'RESTRICTED'));
-    if (lv === 'RESTRICTED' || lv === 'ACTIVE_MONITORING') mi('Verdächtig-Status entfernen', () => susStatus(ch, { uid: m.uid, login: m.login }, 'NONE'));
-    menu.append(el('div', 'sep'));
-    mi('Alle Nachrichten löschen (1 Sek Timeout)', () => mod.timeout(ch, m.uid, 1, 'Nachrichten gelöscht'));
-  }
-  card.append(band, x, more, menu);
-
-  const inner = el('div', 'uc-in');
-  card.append(inner);
-  /* Kennzahlen */
-  const stats = el('div', 'uc-stats');
-  const stat = (label) => { const c = el('div', 'uc-stat'), v = el('b', null, '…'); c.append(el('span', null, label), v); stats.append(c); return v; };
-  const vCreated = stat('Konto erstellt'), vFollow = stat('Folgt seit'), vSub = stat('Abo');
-  inner.append(stats);
-  const desc = el('div', 'uc-desc'); inner.append(desc);
-  const subText = subLine(binfo);
-  vSub.textContent = subText ? (subText === 'Kein Abo' ? 'Kein Abo' : subText.replace(/^(Abonniert|Gründer-Abo): /, '').replace(/ \(seit ca\. .*\)$/, '')) : '–';
-  if (subText) vSub.title = subText;
-
-  const sec = (title) => { const s2 = el('div', 'uc-sec'); s2.append(el('h4', null, title)); inner.append(s2); return s2; };
-  /* Moderation: Timeouts als Schnellwahl, Bann/Entbannen als eigene Knoepfe (Liste in den Einstellungen anpassbar) */
-  if (canMod && S.prefs.usercardButtons.length) {
-    const ms = sec('Moderation');
-    const to = el('div', 'uc-btns'), other = el('div', 'uc-btns uc-big');
-    for (const b of S.prefs.usercardButtons) {
-      if (b.type === 'timeout') btn(to, btnLabel(b), () => mod.timeout(ch, m.uid, b.secs, b.reason), 'to');
-      else btn(other, btnLabel(b), () => (b.type === 'ban' ? mod.ban(ch, m.uid, b.reason) : mod.unban(ch, m.uid)), b.type === 'ban' ? 'danger' : 'ok');
-    }
-    if (to.childElementCount) ms.append(to);
-    if (other.childElementCount) ms.append(other);
-  }
-  const rows = [...ch.box.querySelectorAll('.msg')].filter((r) => r.dataset.login === m.login).slice(-10);
-  const hs = sec('Letzte Nachrichten (' + rows.length + ')'), hist = el('div', 'uc-hist'); hs.append(hist);
-  if (!rows.length) hist.append(el('div', 'none', 'Keine Nachrichten im Verlauf.'));
-  for (const r of rows) hist.append(ucHistRow(r));
-  S.card = { ch: ch.name, login: m.login, hist, title: hs.querySelector('h4') };
-  card.hidden = false;
-  hist.scrollTop = hist.scrollHeight;
-  const place = () => {
-    const w = card.offsetWidth, h = card.offsetHeight;
-    card.style.left = Math.max(8, Math.min(e.clientX, innerWidth - w - 8)) + 'px';
-    card.style.top = Math.max(8, Math.min(e.clientY, innerHeight - h - 8)) + 'px';
-  };
-  place();
-  hist.scrollTop = hist.scrollHeight;
-  if (m.uid && ch.id && m.uid === ch.id) vFollow.textContent = '–';
-  else if (S.user && m.uid && ch.id) {
-    if (S.scopes && S.scopes.length && !S.scopes.includes('moderator:read:followers')) {
-      vFollow.textContent = '?'; vFollow.title = 'Berechtigung fehlt (einmal ab- und neu anmelden)';
-    } else {
-      helix('GET', '/channels/followers', { broadcaster_id: ch.id, user_id: m.uid }).then((j) => {
-        const f = j.data && j.data[0];
-        vFollow.textContent = f ? fmtSince(f.followed_at) : 'Kein Follower';
-        if (f) vFollow.title = 'Seit ' + new Date(f.followed_at).toLocaleDateString('de-DE');
-        place();
-      }).catch((er) => {
-        vFollow.textContent = '?';
-        vFollow.title = /scope/i.test(er.message) ? 'Berechtigung fehlt (einmal ab- und neu anmelden)' : 'Nur für Mods sichtbar';
-      });
-    }
-  } else vFollow.textContent = '–';
-  if (S.user && m.uid) {
-    try {
-      const u = await userProfile(m.uid);
-      if (u && !card.hidden && nm.dataset.uid === m.uid) {
-        if (u.profile_image_url && u.profile_image_url.startsWith('https://static-cdn.jtvnw.net/')) av.src = u.profile_image_url;
-        vCreated.textContent = u.created_at ? new Date(u.created_at).toLocaleDateString('de-DE') : '–';
-        if (u.broadcaster_type === 'partner') chip('Partner', 'a');
-        else if (u.broadcaster_type === 'affiliate') chip('Affiliate', 'a');
-        desc.textContent = u.description || '';
-        desc.hidden = !u.description;
-        place();
-        hist.scrollTop = hist.scrollHeight;
-      }
-    } catch { vCreated.textContent = '–'; }
-  } else vCreated.textContent = '–';
-}
-
 /* ---------- Verlauf der letzten Stunde (recent-messages) ---------- */
 async function loadHistory(ch) {
   if (ch.histDone) return;
@@ -2952,6 +2728,21 @@ function renderUcList() {
     box.append(row);
   });
 }
+function renderQmList() {
+  const box = $('#qmList'), list = S.prefs.quickMsgs;
+  box.replaceChildren();
+  if (!list.length) box.append(el('p', null, 'Keine vorgefertigten Nachrichten.'));
+  list.forEach((q, i) => {
+    const row = el('div', 'ucItem');
+    row.append(el('span', 'ucName', q.label || q.text.slice(0, 30)), el('span', 'ucDet', q.label ? q.text.slice(0, 50) : ''));
+    const mv = (d) => { const t = list[i + d]; list[i + d] = q; list[i] = t; changePrefs(); };
+    const mk = (txt, title, fn, cls, dis) => { const x = el('button', cls, txt); x.type = 'button'; x.title = title; x.disabled = !!dis; x.addEventListener('click', fn); row.append(x); };
+    mk('▲', 'Nach oben', () => mv(-1), '', i === 0);
+    mk('▼', 'Nach unten', () => mv(1), '', i === list.length - 1);
+    mk('×', 'Entfernen', () => { list.splice(i, 1); changePrefs(); }, 'del');
+    box.append(row);
+  });
+}
 function renderExtras() {
   if (!S.capturing) $('#pauseKeyBtn').textContent = S.prefs.pauseKey ? 'Taste: ' + S.prefs.pauseKey.label + ' (ändern)' : 'Nicht gesetzt – Taste festlegen';
   $('#pauseKeyClear').hidden = !S.prefs.pauseKey;
@@ -2970,6 +2761,7 @@ function renderExtras() {
   $('#soundVol').value = S.prefs.soundVolume;
   $('#soundOut').textContent = S.prefs.soundVolume + ' %';
   renderUcList();
+  renderQmList();
 }
 function bindExtras() {
   window.addEventListener('keydown', (e) => {
@@ -3008,6 +2800,31 @@ function bindExtras() {
     changePrefs();
   };
   $('#ucReset').onclick = () => { S.prefs.usercardButtons = defButtons(); changePrefs(); };
+  $('#qmAdd').onclick = () => {
+    const err = $('#qmErr'), text = $('#qmText').value.trim();
+    err.hidden = true;
+    if (!text) { err.textContent = 'Bitte eine Nachricht eingeben.'; err.hidden = false; return; }
+    if (S.prefs.quickMsgs.length >= 30) { err.textContent = 'Maximal 30 Nachrichten.'; err.hidden = false; return; }
+    S.prefs.quickMsgs.push({ label: $('#qmLabel').value.trim().slice(0, 30), text: text.slice(0, 450) });
+    $('#qmLabel').value = ''; $('#qmText').value = '';
+    changePrefs();
+  };
+  $('#qmReset').onclick = () => { S.prefs.quickMsgs = defQuickMsgs(); changePrefs(); };
+  const pmsg = (t, bad) => { const m = $('#prefMsg'); m.textContent = t; m.hidden = !t; m.classList.toggle('bad', !!bad); };
+  $('#prefExport').onclick = async () => {
+    pmsg('');
+    const r = await api.exportPrefs(S.prefs);
+    if (r && r.error) pmsg(r.error, true); else if (r && r.ok) pmsg('Gespeichert: ' + r.path);
+  };
+  $('#prefImport').onclick = async () => {
+    pmsg('');
+    const r = await api.importPrefs();
+    if (!r || r.canceled) return;
+    if (r.error) { pmsg(r.error, true); return; }
+    S.prefs = normPrefs(r.prefs);
+    changePrefs();
+    pmsg('Einstellungen importiert.');
+  };
 }
 
 /* ---------- Updates ---------- */

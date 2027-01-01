@@ -17,6 +17,9 @@ contextBridge.exposeInMainWorld('api', {
   clearLogin: () => ipcRenderer.invoke('auth:clear'),
   setPlayer: (o) => ipcRenderer.send('player:set', o),
   openSide: (o) => ipcRenderer.send('side:open', o),
+  playerSnap: () => ipcRenderer.invoke('player:snap'),
+  exportPrefs: (prefs) => ipcRenderer.invoke('prefs:export', prefs),
+  importPrefs: () => ipcRenderer.invoke('prefs:import'),
   minimize: () => ipcRenderer.send('win:min'),
   maximize: () => ipcRenderer.send('win:max'),
   close: () => ipcRenderer.send('win:close')

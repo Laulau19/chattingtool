@@ -87,6 +87,8 @@ BetterTTV- und FrankerFaceZ-Emotes (global und pro Kanal) werden zusätzlich zu 
 - 2.5.1: Rechtsklick auf einen Namen oeffnet jetzt die offizielle Twitch-Usercard (Popup, inklusive Mod-Kommentare). Shift+Rechtsklick oeffnet weiterhin die LauChat-Usercard.
 - 2.6.0: Linksklick auf einen Namen oeffnet die offizielle Twitch-Usercard, Rechtsklick die LauChat-Usercard. Die Belegung ist in Einstellungen > Mod ("Klick auf einen Benutzernamen") frei waehlbar (Twitch-Usercard, LauChat-Usercard, kleines Menue, nichts). Das Auge (Verdaechtige User) ist aus der Seitenleiste entfernt; orange Markierung im Chat und Eintraege in Mod Actions bleiben.
 - 2.6.1: Client-ID fest im Installer eingebaut (config.json im Repo), neue Nutzer muessen keine eigene ID mehr eintragen.
+- 2.7.0: Rechtsklick auf einen Namen oeffnet ein Schnellmenue mit Timeouts (mit Grund), Bann/Entbannen und vorgefertigten Nachrichten, die per Klick in den Chat gesendet werden; alles einstellbar (Einstellungen > Mod, `{user}` wird durch den Namen ersetzt). Einstellungen lassen sich exportieren und importieren (Einstellungen > Konto). `/user <name>` oeffnet die Twitch-Usercard, in allen Mod-Docks oeffnet ein Linksklick auf den Namen die Twitch-Usercard. Karten und Menues oeffnen sich ueber dem Player, ohne ihn zu verschieben (Standbild waehrend der Anzeige). Aufgeraeumt: nicht mehr erreichbares Panel fuer verdaechtige User entfernt.
+- 2.7.1: Die LauChat-Usercard ist entfernt. Namen oeffnen die Twitch-Usercard (Linksklick) oder das Schnellmenue (Rechtsklick); beides ist in Einstellungen > Mod einstellbar.
 
 ## Danksagung
 

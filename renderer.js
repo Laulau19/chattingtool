@@ -23,6 +23,11 @@ const defQuickMsgs = () => [
   { label: 'Kein Spam', text: '@{user} bitte kein Spam im Chat.' },
   { label: 'Willkommen', text: 'Willkommen im Chat, {user}!' }
 ];
+const defChatMsgs = () => [
+  { label: 'Regeln erinnern', text: 'Bitte beachtet die Chatregeln.' },
+  { label: 'Kein Spam', text: 'Bitte kein Spam im Chat.' },
+  { label: 'Danke fürs Zuschauen', text: 'Danke fürs Zuschauen!' }
+];
 function normPrefs(p) {
   p = p || {};
   const out = { ...DEF_PREFS, aliases: [], ...p };
@@ -59,6 +64,7 @@ function normPrefs(p) {
   out.ucLeft = ucOk(p.ucLeft, 'twitch');
   out.ucRight = ucOk(p.ucRight, 'quick');
   out.ucV = 2;
+  out.chatMsgs = Array.isArray(p.chatMsgs) ? p.chatMsgs.filter((q) => q && typeof q.text === 'string' && q.text.trim()).map((q) => ({ label: String(q.label || ''), text: q.text })) : defChatMsgs();
   out.quickMsgs = Array.isArray(p.quickMsgs) ? p.quickMsgs.filter((q) => q && typeof q.text === 'string' && q.text.trim()).map((q) => ({ label: String(q.label || ''), text: q.text })) : defQuickMsgs();
   out.frontBar = p.frontBar === true;
   for (const k of ['frontDel', 'frontBan', 'frontT60', 'frontT120', 'frontT300', 'frontT600', 'frontT3600', 'frontT28800', 'frontT86400', 'frontT604800', 'frontT1209600']) out[k] = p[k] !== false;
@@ -66,7 +72,7 @@ function normPrefs(p) {
   out.viewMode = p.viewMode === 'player' ? 'player' : 'chat';
   out.look = p.look === 'glass' ? 'glass' : 'basic';
   out.playerChatW = Number.isFinite(p.playerChatW) ? clampN(p.playerChatW, 260, 900) : 380;
-  out.pdOn = { automod: true, activity: true, actions: true, side: true, ...(p.pdOn || {}) };
+  out.pdOn = { automod: true, activity: true, actions: true, side: true };
   out.pdW = { automod: 1, activity: 1, actions: 1, ...(p.pdW || {}) };
   out.pdH = Number.isFinite(p.pdH) && !(lv < 4 && (p.pdH === 170 || p.pdH === 260)) ? clampN(p.pdH, 110, 520) : 178;
   out.docks = d;
@@ -580,7 +586,7 @@ function addMessage(ch, m) {
   row.append(body);
   row._d = { text, emotes: emotesTag, badges: badgesStr, srcRoom: foreign ? m.srcRoom : null, uid: m.uid, badgeInfo: foreign ? m.srcBadgeInfo : m.badgeInfo };
   row._raw = m.raw || '';
-  body.addEventListener('contextmenu', (e) => openMsgMenu(e, row, text, ch));
+  body.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('a')) return; openChatMenu(e, ch, row, text); });
   let mention = false;
   const replyToMe = !!(m.reply && m.reply.login && S.user && m.reply.login.toLowerCase() === S.user.login.toLowerCase());
   if (!m.self && ((S.mentionRe && S.mentionRe.test(text)) || replyToMe)) { row.classList.add('mention'); mention = true; }
@@ -1126,18 +1132,38 @@ function pinMessage(ch, id) {
     await refreshPin(ch);
   });
 }
-function openMsgMenu(e, row, text, ch) {
+/* Rechtsklick im Chat (nicht auf einem Namen): eigene Dropdown mit allgemeinen Nachrichten; auf einer Nachricht zusaetzlich deren Aktionen */
+function openChatMenu(e, ch, row, text) {
   e.preventDefault(); e.stopPropagation();
+  if (!ch) return;
   const menu = $('#menu');
-  menu.replaceChildren(el('div', 'h', 'Nachricht'));
-  const add = (t, f) => { const b = el('button', null, t); b.type = 'button'; b.addEventListener('click', () => { closeMenu(); f(); }); menu.append(b); };
-  add('Nachricht kopieren', () => api.copy(text));
-  if (ch && ch.me.mod && row.dataset.id) add('Nachricht anpinnen', () => pinMessage(ch, row.dataset.id));
-  add('Rohdaten kopieren (Fehlersuche)', () => api.copy(row._raw || '(lokal erzeugte Nachricht, keine Rohdaten)'));
+  menu.replaceChildren(el('div', 'h', row ? 'Nachricht' : ch.name));
+  const add = (t, f, detail) => {
+    const b = el('button', null); b.type = 'button';
+    b.append(el('span', null, t));
+    if (detail) b.append(el('small', 'd', detail));
+    b.addEventListener('click', () => { closeMenu(); f(); });
+    menu.append(b);
+  };
+  const sec = (t) => { menu.append(document.createElement('hr')); if (t) menu.append(el('div', 'sec', t)); };
+  if (S.user) {
+    menu.append(el('div', 'sec', 'Nachrichten senden'));
+    if (!S.prefs.chatMsgs.length) add('Keine Nachrichten hinterlegt', () => {}, 'Einstellungen > Mod');
+    for (const q of S.prefs.chatMsgs) {
+      const t = q.text.replace(/\{channel\}/gi, ch.name);
+      add(q.label || t.slice(0, 30), () => sendMsg(ch, t), q.label ? t.slice(0, 60) : '');
+    }
+  }
+  if (row) {
+    if (S.user) sec('Diese Nachricht');
+    add('Nachricht kopieren', () => api.copy(text));
+    if (ch.me.mod && row.dataset.id) add('Nachricht anpinnen', () => pinMessage(ch, row.dataset.id));
+    add('Rohdaten kopieren (Fehlersuche)', () => api.copy(row._raw || '(lokal erzeugte Nachricht, keine Rohdaten)'));
+  }
   menu.hidden = false;
   const w = menu.offsetWidth, h = menu.offsetHeight;
-  menu.style.left = Math.min(e.clientX, innerWidth - w - 8) + 'px';
-  menu.style.top = Math.min(e.clientY, innerHeight - h - 8) + 'px';
+  menu.style.left = Math.max(8, Math.min(e.clientX, innerWidth - w - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(e.clientY, innerHeight - h - 8)) + 'px';
 }
 function openUserMenu(e, ch, m) {
   e.preventDefault(); e.stopPropagation();
@@ -1265,6 +1291,14 @@ function sendMsg(ch, text) {
 }
 
 /* ---------- Wire up UI ---------- */
+function bindChatMenu() {
+  $('#stage').addEventListener('contextmenu', (e) => {
+    if (e.defaultPrevented) return;
+    const t = e.target;
+    if (t.closest && t.closest('.name, .who, a, input, textarea, button, .mbar, .acts')) return;
+    openChatMenu(e, cur());
+  });
+}
 function bindFrontBar() {
   $('#stage').addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('.mbar .mb');
@@ -1302,6 +1336,7 @@ function bindEmotePop() {
 function bindUI() {
   bindEmotePop();
   bindFrontBar();
+  bindChatMenu();
   $('#pinX').addEventListener('click', () => { const ch = cur(); if (ch) runCommand(ch, '/unpin'); });
   $('#wMin').onclick = () => api.minimize();
   $('#wMax').onclick = () => api.maximize();
@@ -2022,14 +2057,10 @@ function initPD() {
     const up = () => { h.classList.remove('drag'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); savePrefs(); };
     h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
   });
-  for (const k of [...PD, 'side']) {
-    $('#pdChk' + k[0].toUpperCase() + k.slice(1)).addEventListener('change', (e) => { S.prefs.pdOn[k] = e.target.checked; changePrefs(); });
-  }
   for (const [id, k] of [['hoverBarChk', 'hoverBar'], ['hoverReplyChk', 'hoverReply'], ['hoverDelChk', 'hoverDel'], ['hoverToChk', 'hoverTo'], ['hoverBanChk', 'hoverBan'], ['frontBarChk', 'frontBar'], ['frontDelChk', 'frontDel'], ['frontT60Chk', 'frontT60'], ['frontT120Chk', 'frontT120'], ['frontT300Chk', 'frontT300'], ['frontT600Chk', 'frontT600'], ['frontT3600Chk', 'frontT3600'], ['frontT28800Chk', 'frontT28800'], ['frontT86400Chk', 'frontT86400'], ['frontT604800Chk', 'frontT604800'], ['frontT1209600Chk', 'frontT1209600'], ['frontBanChk', 'frontBan']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); });
   for (const [id, k] of [['emBttvChk', 'emBttv'], ['emFfzChk', 'emFfz']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.checked; changePrefs(); rebuildAll(); });
   for (const [id, k] of [['ucLeftSel', 'ucLeft'], ['ucRightSel', 'ucRight']]) $('#' + id).addEventListener('change', (e) => { S.prefs[k] = e.target.value; changePrefs(); });
   $('#modbarChk').addEventListener('change', (e) => { S.prefs.modbar = e.target.checked; changePrefs(); });
-  $('#pdReset').onclick = () => { S.prefs.pdW = { ...PD_DEF.w }; S.prefs.pdH = PD_DEF.h; changePrefs(); };
   setInterval(() => { if (pdShown() && S.prefs.pdOn.automod) renderPD('automod'); }, 15000);
   setInterval(() => { esSync(); if (pdShown() && ES.sid) renderPD(); }, 5000);
 }
@@ -2213,7 +2244,6 @@ function renderSettings() {
   $('#hoverToChk').checked = S.prefs.hoverTo !== false;
   $('#hoverBanChk').checked = S.prefs.hoverBan !== false;
   for (const [id, k] of [['frontBarChk', 'frontBar'], ['frontDelChk', 'frontDel'], ['frontBanChk', 'frontBan'], ['frontT60Chk', 'frontT60'], ['frontT120Chk', 'frontT120'], ['frontT300Chk', 'frontT300'], ['frontT600Chk', 'frontT600'], ['frontT3600Chk', 'frontT3600'], ['frontT28800Chk', 'frontT28800'], ['frontT86400Chk', 'frontT86400'], ['frontT604800Chk', 'frontT604800'], ['frontT1209600Chk', 'frontT1209600']]) $('#' + id).checked = !!S.prefs[k];
-  for (const k of [...PD, 'side']) $('#pdChk' + k[0].toUpperCase() + k.slice(1)).checked = !!S.prefs.pdOn[k];
   renderA2();
   $('#fsRange').value = S.prefs.fontSize;
   $('#paintsChk').checked = S.prefs.paints;
@@ -2728,8 +2758,8 @@ function renderUcList() {
     box.append(row);
   });
 }
-function renderQmList() {
-  const box = $('#qmList'), list = S.prefs.quickMsgs;
+function renderMsgList(boxSel, key) {
+  const box = $(boxSel), list = S.prefs[key];
   box.replaceChildren();
   if (!list.length) box.append(el('p', null, 'Keine vorgefertigten Nachrichten.'));
   list.forEach((q, i) => {
@@ -2761,7 +2791,8 @@ function renderExtras() {
   $('#soundVol').value = S.prefs.soundVolume;
   $('#soundOut').textContent = S.prefs.soundVolume + ' %';
   renderUcList();
-  renderQmList();
+  renderMsgList('#qmList', 'quickMsgs');
+  renderMsgList('#cmList', 'chatMsgs');
 }
 function bindExtras() {
   window.addEventListener('keydown', (e) => {
@@ -2800,16 +2831,20 @@ function bindExtras() {
     changePrefs();
   };
   $('#ucReset').onclick = () => { S.prefs.usercardButtons = defButtons(); changePrefs(); };
-  $('#qmAdd').onclick = () => {
-    const err = $('#qmErr'), text = $('#qmText').value.trim();
-    err.hidden = true;
-    if (!text) { err.textContent = 'Bitte eine Nachricht eingeben.'; err.hidden = false; return; }
-    if (S.prefs.quickMsgs.length >= 30) { err.textContent = 'Maximal 30 Nachrichten.'; err.hidden = false; return; }
-    S.prefs.quickMsgs.push({ label: $('#qmLabel').value.trim().slice(0, 30), text: text.slice(0, 450) });
-    $('#qmLabel').value = ''; $('#qmText').value = '';
-    changePrefs();
+  const bindMsgEditor = (pre, key, defFn) => {
+    $('#' + pre + 'Add').onclick = () => {
+      const err = $('#' + pre + 'Err'), text = $('#' + pre + 'Text').value.trim();
+      err.hidden = true;
+      if (!text) { err.textContent = 'Bitte eine Nachricht eingeben.'; err.hidden = false; return; }
+      if (S.prefs[key].length >= 30) { err.textContent = 'Maximal 30 Nachrichten.'; err.hidden = false; return; }
+      S.prefs[key].push({ label: $('#' + pre + 'Label').value.trim().slice(0, 30), text: text.slice(0, 450) });
+      $('#' + pre + 'Label').value = ''; $('#' + pre + 'Text').value = '';
+      changePrefs();
+    };
+    $('#' + pre + 'Reset').onclick = () => { S.prefs[key] = defFn(); changePrefs(); };
   };
-  $('#qmReset').onclick = () => { S.prefs.quickMsgs = defQuickMsgs(); changePrefs(); };
+  bindMsgEditor('qm', 'quickMsgs', defQuickMsgs);
+  bindMsgEditor('cm', 'chatMsgs', defChatMsgs);
   const pmsg = (t, bad) => { const m = $('#prefMsg'); m.textContent = t; m.hidden = !t; m.classList.toggle('bad', !!bad); };
   $('#prefExport').onclick = async () => {
     pmsg('');

@@ -89,6 +89,7 @@ BetterTTV- und FrankerFaceZ-Emotes (global und pro Kanal) werden zusätzlich zu 
 - 2.6.1: Client-ID fest im Installer eingebaut (config.json im Repo), neue Nutzer muessen keine eigene ID mehr eintragen.
 - 2.7.0: Rechtsklick auf einen Namen oeffnet ein Schnellmenue mit Timeouts (mit Grund), Bann/Entbannen und vorgefertigten Nachrichten, die per Klick in den Chat gesendet werden; alles einstellbar (Einstellungen > Mod, `{user}` wird durch den Namen ersetzt). Einstellungen lassen sich exportieren und importieren (Einstellungen > Konto). `/user <name>` oeffnet die Twitch-Usercard, in allen Mod-Docks oeffnet ein Linksklick auf den Namen die Twitch-Usercard. Karten und Menues oeffnen sich ueber dem Player, ohne ihn zu verschieben (Standbild waehrend der Anzeige). Aufgeraeumt: nicht mehr erreichbares Panel fuer verdaechtige User entfernt.
 - 2.7.1: Die LauChat-Usercard ist entfernt. Namen oeffnen die Twitch-Usercard (Linksklick) oder das Schnellmenue (Rechtsklick); beides ist in Einstellungen > Mod einstellbar.
+- 2.8.0: Rechtsklick in den Chat (nicht auf einen Namen) oeffnet ein eigenes Menue mit allgemeinen Nachrichten, die direkt gesendet werden; auf einer Nachricht stehen darunter deren Aktionen (kopieren, anpinnen). Die Nachrichten sind getrennt einstellbar (Einstellungen > Mod, `{channel}` wird durch den Kanalnamen ersetzt). Die Einstellungen heissen jetzt "Schnellmenue auf Namen" (Timeouts/Banns und Nachrichten) und "Chat-Menue". Die Einstellung "Mod-Docks im Full-Player-Modus" ist entfernt, die Docks sind immer an.
 
 ## Danksagung
 

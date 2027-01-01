@@ -115,6 +115,10 @@ function cleanPrefs(p) {
   if (typeof p.modbar === 'boolean') o.modbar = p.modbar;
   for (const k of ['ucLeft', 'ucRight']) if (['twitch', 'quick', 'none'].includes(p[k])) o[k] = p[k];
   if (Number.isFinite(p.ucV)) o.ucV = Math.min(99, Math.max(0, Math.round(p.ucV)));
+  if (Array.isArray(p.chatMsgs)) {
+    o.chatMsgs = p.chatMsgs.filter((q) => q && typeof q === 'object' && typeof q.text === 'string' && q.text.trim()).slice(0, 30)
+      .map((q) => ({ label: String(q.label || '').trim().slice(0, 30), text: q.text.trim().slice(0, 450) }));
+  }
   if (Array.isArray(p.quickMsgs)) {
     o.quickMsgs = p.quickMsgs.filter((q) => q && typeof q === 'object' && typeof q.text === 'string' && q.text.trim()).slice(0, 30)
       .map((q) => ({ label: String(q.label || '').trim().slice(0, 30), text: q.text.trim().slice(0, 450) }));

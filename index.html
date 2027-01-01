@@ -154,15 +154,6 @@
       <label class="check sp"><input type="checkbox" id="frontT1209600Chk"> Timeout 2 Wochen</label>
       <label class="check sp"><input type="checkbox" id="frontBanChk"> Bann</label>
     </section>
-    <section data-tab="mod">
-      <label>Mod-Docks im Full-Player-Modus</label>
-      <label class="check sp"><input type="checkbox" id="pdChkAutomod"> AutoMod (gehaltene Nachrichten zulassen oder ablehnen)</label>
-      <label class="check sp"><input type="checkbox" id="pdChkActivity"> Aktivitätsfeed (Follower, Abos, Geschenke, Raids, Bits)</label>
-      <label class="check sp"><input type="checkbox" id="pdChkActions"> Mod-Aktionen (Bans, Timeouts, Löschungen, Chat-Einstellungen)</label>
-      <label class="check sp"><input type="checkbox" id="pdChkSide"> Seitenleiste (Unban-Anfragen, Verdächtige, Vorhersagen, Belohnungen)</label>
-      <p>Die Docks erscheinen unter dem Player, nur in Kanälen, in denen du Moderator bist. Größen änderst du durch Ziehen der Trenner.</p>
-      <button id="pdReset" type="button" class="ghost">Größen zurücksetzen</button>
-    </section>
     <section data-tab="view">
       <label>Darstellung</label>
       <div class="seg" id="segTheme">
@@ -207,8 +198,8 @@
       <div id="kwBox"><span id="kwChips"></span><input id="kwIn" placeholder="Keyword eingeben und Enter drücken" maxlength="40" spellcheck="false"></div>
     </section>
     <section data-tab="mod">
-      <label>Usercard-Buttons</label>
-      <p>Timeouts, Banns und Entbannen mit Grund. Sie erscheinen im Schnellmenü (Rechtsklick auf einen Namen), aber nur, wenn du im Kanal Mod bist.</p>
+      <label>Schnellmenü auf Namen: Timeouts und Banns</label>
+      <p>Timeouts, Banns und Entbannen mit Grund im Menü bei Rechtsklick auf einen Namen. Sie erscheinen nur, wenn du im Kanal Mod bist.</p>
       <div id="ucBtnList"></div>
       <select id="ucType" aria-label="Art der Aktion">
         <option value="timeout">Timeout</option>
@@ -223,14 +214,24 @@
       <button type="button" id="ucReset" class="plain">Standard wiederherstellen</button>
     </section>
     <section data-tab="mod">
-      <label>Vorgefertigte Nachrichten</label>
-      <p>Erscheinen im Schnellmenü (Rechtsklick auf einen Namen) und werden direkt in den Chat gesendet. <code>{user}</code> wird durch den Namen ersetzt, z. B. <code>@{user} bitte kein Spam.</code> Auch Befehle wie <code>/timeout {user} 10m Spam</code> sind möglich.</p>
+      <label>Schnellmenü auf Namen: Nachrichten</label>
+      <p>Erscheinen im Menü bei Rechtsklick auf einen Namen und werden direkt in den Chat gesendet. <code>{user}</code> wird durch den Namen ersetzt, z. B. <code>@{user} bitte kein Spam.</code> Auch Befehle wie <code>/timeout {user} 10m Spam</code> sind möglich.</p>
       <div id="qmList"></div>
       <input id="qmLabel" placeholder="Beschriftung (optional)" maxlength="30">
       <input id="qmText" placeholder="Nachricht, z. B. @{user} bitte kein Spam." maxlength="450" spellcheck="true">
       <div id="qmErr" hidden></div>
       <button type="button" id="qmAdd" class="plain">Hinzufügen</button>
       <button type="button" id="qmReset" class="plain">Standard wiederherstellen</button>
+    </section>
+    <section data-tab="mod">
+      <label>Chat-Menü: Nachrichten</label>
+      <p>Erscheinen im Menü bei Rechtsklick in den Chat (nicht auf einen Namen) und werden direkt gesendet. <code>{channel}</code> wird durch den Kanalnamen ersetzt.</p>
+      <div id="cmList"></div>
+      <input id="cmLabel" placeholder="Beschriftung (optional)" maxlength="30">
+      <input id="cmText" placeholder="Nachricht, z. B. Bitte kein Spam im Chat." maxlength="450" spellcheck="true">
+      <div id="cmErr" hidden></div>
+      <button type="button" id="cmAdd" class="plain">Hinzufügen</button>
+      <button type="button" id="cmReset" class="plain">Standard wiederherstellen</button>
     </section>
     <section data-tab="chat">
       <label>Sound bei Erwähnung</label>
